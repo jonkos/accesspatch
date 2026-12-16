@@ -1,10 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import type { Issue } from '@accesspatch/core';
 import type {
+  AuditEvent,
+  AuditEventListOptions,
   FixRecord,
   FixStatus,
   IssueRecord,
   IssueStatus,
+  NewAuditEvent,
   NewTarget,
   Project,
   ProjectMember,
@@ -45,6 +48,7 @@ export class InMemoryRepository implements Repository {
     string,
     { userId: string; expiresAt: string; usedAt: string | null }
   >();
+  private auditEvents: AuditEvent[] = [];
   private members = new Map<
     string,
     { projectId: string; userId: string; role: ProjectRole; createdAt: string }
@@ -116,6 +120,7 @@ export class InMemoryRepository implements Repository {
     for (const member of [...this.members.values()]) {
       if (member.projectId === id) this.members.delete(`${member.projectId}:${member.userId}`);
     }
+    this.auditEvents = this.auditEvents.filter((event) => event.projectId !== id);
     this.projects.delete(id);
     return true;
   }
@@ -512,6 +517,36 @@ export class InMemoryRepository implements Repository {
 
   async deleteSession(tokenHash: string): Promise<boolean> {
     return this.sessions.delete(tokenHash);
+  }
+
+  async createAuditEvent(input: NewAuditEvent): Promise<AuditEvent> {
+    const event: AuditEvent = {
+      id: randomUUID(),
+      projectId: input.projectId,
+      actorType: input.actorType,
+      actorId: input.actorId ?? null,
+      actorEmail: input.actorEmail ?? null,
+      action: input.action,
+      entityType: input.entityType ?? null,
+      entityId: input.entityId ?? null,
+      metadata: input.metadata ?? null,
+      createdAt: now(),
+    };
+    this.auditEvents.push(event);
+    return event;
+  }
+
+  async listAuditEvents(
+    projectId: string,
+    options: AuditEventListOptions = {},
+  ): Promise<AuditEvent[]> {
+    const limit = options.limit ?? 50;
+    const offset = options.offset ?? 0;
+    return this.auditEvents
+      .filter((event) => event.projectId === projectId)
+      .slice()
+      .reverse()
+      .slice(offset, offset + limit);
   }
 
   async addProjectMember(

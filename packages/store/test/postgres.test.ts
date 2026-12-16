@@ -144,6 +144,44 @@ const langIssue: Issue = {
     expect((await repo.updateUserProfile(user.id, { name: 'PG New' }))?.name).toBe('PG New');
   });
 
+  it('persists audit events with metadata and paging', async () => {
+    const project = await repo.createProject('PG Audit');
+    const other = await repo.createProject('Other Audit');
+    const created = await repo.createAuditEvent({
+      projectId: project.id,
+      actorType: 'user',
+      actorId: '00000000-0000-0000-0000-000000000001',
+      actorEmail: 'pg-audit@example.com',
+      action: 'project.created',
+      entityType: 'project',
+      entityId: project.id,
+      metadata: { name: 'PG Audit' },
+    });
+    expect(created.action).toBe('project.created');
+    expect(created.metadata).toEqual({ name: 'PG Audit' });
+
+    await repo.createAuditEvent({
+      projectId: project.id,
+      actorType: 'system',
+      action: 'scan.completed',
+      metadata: { issues: 4 },
+    });
+    await repo.createAuditEvent({
+      projectId: other.id,
+      actorType: 'admin',
+      action: 'project.created',
+    });
+
+    const events = await repo.listAuditEvents(project.id);
+    expect(events.map((event) => event.action)).toEqual(['scan.completed', 'project.created']);
+    expect(events.find((event) => event.action === 'project.created')?.actorEmail).toBe(
+      'pg-audit@example.com',
+    );
+    expect(events[0].metadata).toEqual({ issues: 4 });
+    expect(await repo.listAuditEvents(project.id, { limit: 1, offset: 1 })).toHaveLength(1);
+    expect(await repo.listAuditEvents(other.id)).toHaveLength(1);
+  });
+
   it('persists password reset tokens and deletes all user sessions', async () => {
     const user = await repo.createUser({
       email: 'pg-reset@example.com',

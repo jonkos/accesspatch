@@ -6,6 +6,7 @@ export type TargetSchedule = 'manual' | 'daily' | 'weekly';
 export type ScanStatus = 'queued' | 'running' | 'done' | 'failed';
 export type IssueStatus = 'open' | 'fixed' | 'regressed';
 export type FixStatus = 'proposed' | 'pr_opened' | 'merged' | 'rejected' | 'applied';
+export type AuditActorType = 'user' | 'admin' | 'system';
 
 export interface Project {
   id: string;
@@ -34,6 +35,35 @@ export interface SessionRecord {
   userId: string;
   expiresAt: string;
   createdAt: string;
+}
+
+export interface AuditEvent {
+  id: string;
+  projectId: string;
+  actorType: AuditActorType;
+  actorId: string | null;
+  actorEmail: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
+export interface NewAuditEvent {
+  projectId: string;
+  actorType: AuditActorType;
+  actorId?: string | null;
+  actorEmail?: string | null;
+  action: string;
+  entityType?: string | null;
+  entityId?: string | null;
+  metadata?: Record<string, unknown> | null;
+}
+
+export interface AuditEventListOptions {
+  limit?: number;
+  offset?: number;
 }
 
 export interface ProjectMember {
@@ -232,4 +262,8 @@ export interface Repository {
   removeProjectMember(projectId: string, userId: string): Promise<boolean>;
   listProjectMembers(projectId: string): Promise<ProjectMember[]>;
   listProjectsForUser(userId: string): Promise<Project[]>;
+
+  // Audit log
+  createAuditEvent(input: NewAuditEvent): Promise<AuditEvent>;
+  listAuditEvents(projectId: string, options?: AuditEventListOptions): Promise<AuditEvent[]>;
 }

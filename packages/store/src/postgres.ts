@@ -1,10 +1,13 @@
 import type { Pool } from 'pg';
 import type { Issue } from '@accesspatch/core';
 import type {
+  AuditEvent,
+  AuditEventListOptions,
   FixRecord,
   FixStatus,
   IssueRecord,
   IssueStatus,
+  NewAuditEvent,
   NewTarget,
   Project,
   ProjectMember,
@@ -127,6 +130,28 @@ function mapSession(row: Row): SessionRecord {
     id: row.id,
     userId: row.user_id,
     expiresAt: iso(row.expires_at),
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapAuditEvent(row: Row): AuditEvent {
+  let metadata: Record<string, unknown> | null = null;
+  if (row.metadata) {
+    metadata =
+      typeof row.metadata === 'string'
+        ? (JSON.parse(row.metadata) as Record<string, unknown>)
+        : (row.metadata as Record<string, unknown>);
+  }
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    actorType: row.actor_type,
+    actorId: row.actor_id ?? null,
+    actorEmail: row.actor_email ?? null,
+    action: row.action,
+    entityType: row.entity_type ?? null,
+    entityId: row.entity_id ?? null,
+    metadata,
     createdAt: iso(row.created_at),
   };
 }
@@ -655,5 +680,39 @@ export class PostgresRepository implements Repository {
       [userId],
     );
     return res.rows.map(mapProject);
+  }
+
+  async createAuditEvent(input: NewAuditEvent): Promise<AuditEvent> {
+    const res = await this.pool.query(
+      `insert into audit_events
+         (project_id, actor_type, actor_id, actor_email, action, entity_type, entity_id, metadata)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)
+       returning *`,
+      [
+        input.projectId,
+        input.actorType,
+        input.actorId ?? null,
+        input.actorEmail ?? null,
+        input.action,
+        input.entityType ?? null,
+        input.entityId ?? null,
+        input.metadata ? JSON.stringify(input.metadata) : null,
+      ],
+    );
+    return mapAuditEvent(res.rows[0]);
+  }
+
+  async listAuditEvents(
+    projectId: string,
+    options: AuditEventListOptions = {},
+  ): Promise<AuditEvent[]> {
+    const res = await this.pool.query(
+      `select * from audit_events
+       where project_id = $1
+       order by created_at desc, id desc
+       limit $2 offset $3`,
+      [projectId, options.limit ?? 50, options.offset ?? 0],
+    );
+    return res.rows.map(mapAuditEvent);
   }
 }

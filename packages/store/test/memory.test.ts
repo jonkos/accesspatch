@@ -167,6 +167,45 @@ describe('InMemoryRepository', () => {
     expect(await repo.getSessionByTokenHash('s1', '2026-01-01T00:00:00.000Z')).toBeNull();
   });
 
+  it('records audit events newest first with paging and project scoping', async () => {
+    const repo = new InMemoryRepository();
+    const project = await repo.createProject('Audit');
+    const other = await repo.createProject('Other');
+    await repo.createAuditEvent({
+      projectId: project.id,
+      actorType: 'user',
+      actorId: 'u1',
+      actorEmail: 'a@example.com',
+      action: 'project.created',
+      entityType: 'project',
+      entityId: project.id,
+      metadata: { name: 'Audit' },
+    });
+    await repo.createAuditEvent({
+      projectId: project.id,
+      actorType: 'system',
+      action: 'scan.completed',
+      metadata: { issues: 3 },
+    });
+    await repo.createAuditEvent({
+      projectId: other.id,
+      actorType: 'admin',
+      action: 'project.created',
+    });
+
+    const events = await repo.listAuditEvents(project.id);
+    expect(events.map((event) => event.action)).toEqual(['scan.completed', 'project.created']);
+    expect(events[1].actorEmail).toBe('a@example.com');
+    expect(events[0].metadata).toEqual({ issues: 3 });
+    const page = await repo.listAuditEvents(project.id, { limit: 1, offset: 1 });
+    expect(page).toHaveLength(1);
+    expect(page[0].action).toBe('project.created');
+    expect(await repo.listAuditEvents(other.id)).toHaveLength(1);
+
+    await repo.deleteProject(project.id);
+    expect(await repo.listAuditEvents(project.id)).toEqual([]);
+  });
+
   it('stores fixes and reports and cascades deletes', async () => {
     const repo = new InMemoryRepository();
     const project = await repo.createProject('Acme');
