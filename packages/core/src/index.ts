@@ -9,6 +9,10 @@ export {
   fixImageAlt,
   fixHtmlLang,
   fixDocumentTitle,
+  fixIframeTitle,
+  fixFormLabel,
+  fixTableHeaderScope,
+  fixSkipLink,
   fixers,
   fixerCatalog,
 } from './fix/index.js';

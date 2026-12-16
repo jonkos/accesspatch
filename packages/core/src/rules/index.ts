@@ -5,6 +5,9 @@ import { imageAlt } from './image-alt.js';
 import { linkName } from './link-name.js';
 import { buttonName } from './button-name.js';
 import { formLabel } from './form-label.js';
+import { iframeTitle } from './iframe-title.js';
+import { thScope } from './th-scope.js';
+import { skipLink } from './skip-link.js';
 
 export const rules: Rule[] = [
   htmlHasLang,
@@ -13,4 +16,7 @@ export const rules: Rule[] = [
   linkName,
   buttonName,
   formLabel,
+  iframeTitle,
+  thScope,
+  skipLink,
 ];

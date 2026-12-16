@@ -2,12 +2,28 @@ import type { FixContext, FixResult, Fixer } from '../types.js';
 import { imageAltFixer } from './image-alt.js';
 import { htmlLangFixer } from './html-lang.js';
 import { documentTitleFixer } from './document-title.js';
+import { iframeTitleFixer } from './iframe-title.js';
+import { formLabelFixer } from './form-label.js';
+import { thScopeFixer } from './th-scope.js';
+import { skipLinkFixer } from './skip-link.js';
 
 export { fixImageAlt } from './image-alt.js';
 export { fixHtmlLang } from './html-lang.js';
 export { fixDocumentTitle } from './document-title.js';
+export { fixIframeTitle } from './iframe-title.js';
+export { fixFormLabel } from './form-label.js';
+export { fixTableHeaderScope } from './th-scope.js';
+export { fixSkipLink } from './skip-link.js';
 
-export const fixers: Fixer[] = [imageAltFixer, htmlLangFixer, documentTitleFixer];
+export const fixers: Fixer[] = [
+  imageAltFixer,
+  htmlLangFixer,
+  documentTitleFixer,
+  iframeTitleFixer,
+  formLabelFixer,
+  thScopeFixer,
+  skipLinkFixer,
+];
 
 export interface FixerInfo {
   id: string;

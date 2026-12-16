@@ -33,6 +33,8 @@ export interface FixContext {
   lang?: string;
   /** Title to use when <title> is missing or empty (falls back to first <h1>). */
   title?: string;
+  /** Title to add to <iframe> elements without one (defaults to "Embedded content"). */
+  iframeTitle?: string;
 }
 
 export interface Fixer {

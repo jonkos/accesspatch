@@ -24,3 +24,12 @@ hosted SaaS-ready).
 9. [x] Self-host deployment: Dockerfiles, Docker Compose (api, web, postgres,
        worker), docs
 10. [x] Polish: update landing site, README, SPEC; final build/tests/CI
+
+## v1.0 — more fixers and integrations
+
+1. [x] More rules + fixers: `iframe-title`, `form-label` from placeholder,
+       `th-scope`, `skip-link`
+2. [ ] GitHub App authentication (app id + private key + installation id)
+3. [ ] WordPress REST integration to apply fixes to pages/posts
+4. [ ] Dashboard: repo fields on targets + Open pull request button
+5. [ ] Docs/site update, final build/tests/CI

@@ -32,6 +32,32 @@ function escapeAttr(value: string): string {
   return value.replace(/["\\]/g, '\\$&');
 }
 
+/** Input types that are not expected to have a visible label. */
+export const NON_TEXT_INPUT_TYPES = new Set(['hidden', 'submit', 'button', 'reset', 'image']);
+
+/** True when a form control has an accessible label (aria, title, label[for] or wrapping label). */
+export function hasAssociatedLabel(el: HTMLElement, root: HTMLElement): boolean {
+  if (el.getAttribute('aria-label')?.trim()) return true;
+  if (el.getAttribute('aria-labelledby')?.trim()) return true;
+  if (el.getAttribute('title')?.trim()) return true;
+
+  const id = el.getAttribute('id');
+  if (id) {
+    const forLabel = root
+      .querySelectorAll('label')
+      .some((label) => label.getAttribute('for') === id && label.textContent?.trim());
+    if (forLabel) return true;
+  }
+
+  let parent = el.parentNode as HTMLElement | null;
+  while (parent) {
+    if (parent.rawTagName === 'label') return true;
+    parent = parent.parentNode as HTMLElement | null;
+  }
+
+  return false;
+}
+
 /** Short human-readable locator for an issue. */
 export function describeTarget(el: HTMLElement): string {
   const tag = el.rawTagName ?? 'element';

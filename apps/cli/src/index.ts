@@ -73,6 +73,7 @@ async function cmdFix(target: string, flags: string[]): Promise<void> {
   const context = {
     lang: optionValue(flags, '--lang'),
     title: optionValue(flags, '--title'),
+    iframeTitle: optionValue(flags, '--iframe-title'),
   };
   const files = await collectHtmlFiles(target);
 
@@ -111,7 +112,7 @@ async function main(): Promise<void> {
       [
         'Usage:',
         '  accesspatch scan <url|file> [--render] [--json]',
-        '  accesspatch fix <file|dir> [--write] [--lang <code>] [--title <text>]',
+        '  accesspatch fix <file|dir> [--write] [--lang <code>] [--title <text>] [--iframe-title <text>]',
       ].join('\n'),
     );
     process.exit(2);

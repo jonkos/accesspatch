@@ -5,7 +5,8 @@ const clean = `<!doctype html>
 <html lang="en">
   <head><title>Example</title></head>
   <body>
-    <main>
+    <a href="#main">Skip to main content</a>
+    <main id="main">
       <img src="a.png" alt="A">
       <a href="/x">Home</a>
       <button type="button">Save</button>
