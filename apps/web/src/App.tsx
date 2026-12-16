@@ -776,7 +776,7 @@ export default function App() {
             onClick={resetToProjects}
             aria-label="AccessPatch dashboard"
           >
-            <img className="brand-logo" src="./logo.svg" alt="" width={42} height={42} />
+            <img className="brand-logo" src="/logo.svg" alt="" width={42} height={42} />
           </button>
           <div className="topbar-actions">
             <span className="crumb">
