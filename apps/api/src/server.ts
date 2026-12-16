@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { createPool, createRepository, runMigrations } from '@accesspatch/store';
+import { createGitHubAppClient } from '@accesspatch/github';
 import { buildApp } from './app.js';
 import { Scheduler } from './scheduler.js';
 
@@ -15,6 +16,18 @@ async function main(): Promise<void> {
   const repo = createRepository(pool ? { pool } : {});
   const defaultWebDir = fileURLToPath(new URL('../../web/dist', import.meta.url));
 
+  const appId = process.env.GITHUB_APP_ID;
+  const appPrivateKey = process.env.GITHUB_APP_PRIVATE_KEY;
+  const installationId = process.env.GITHUB_APP_INSTALLATION_ID;
+  const githubClient =
+    appId && appPrivateKey && installationId
+      ? createGitHubAppClient({
+          appId: Number(appId),
+          privateKey: appPrivateKey.replace(/\\n/g, '\n'),
+          installationId: Number(installationId),
+        })
+      : undefined;
+
   const app = await buildApp({
     repo,
     token: process.env.ACCESS_PATCH_TOKEN,
@@ -22,6 +35,7 @@ async function main(): Promise<void> {
     webDir: process.env.WEB_DIR ?? defaultWebDir,
     logger: true,
     githubToken: process.env.GITHUB_TOKEN,
+    githubClient,
     githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
   });
 

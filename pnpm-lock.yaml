@@ -123,6 +123,9 @@ importers:
       '@accesspatch/core':
         specifier: workspace:*
         version: link:../core
+      '@octokit/auth-app':
+        specifier: ^8.3.1
+        version: 8.3.1
       octokit:
         specifier: ^5.0.7
         version: 5.0.7

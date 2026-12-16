@@ -9,10 +9,8 @@ function encodeBase64(content: string): string {
   return Buffer.from(content, 'utf8').toString('base64');
 }
 
-/** GitHub REST client backed by Octokit (works with a PAT or an installation token). */
-export function createOctokitClient(token: string): GitHubClient {
-  const octokit = new Octokit({ auth: token });
-
+/** Wraps any Octokit instance (token auth, App auth, ...) in the GitHubClient interface. */
+export function createGitHubClient(octokit: Octokit): GitHubClient {
   return {
     async getBranchHead(owner, repo, branch) {
       const res = await octokit.rest.repos.getBranch({ owner, repo, branch });
@@ -31,7 +29,8 @@ export function createOctokitClient(token: string): GitHubClient {
           (entry) =>
             entry.type === 'blob' &&
             typeof entry.path === 'string' &&
-            (entry.path.toLowerCase().endsWith('.html') || entry.path.toLowerCase().endsWith('.htm')),
+            (entry.path.toLowerCase().endsWith('.html') ||
+              entry.path.toLowerCase().endsWith('.htm')),
         )
         .map((entry) => entry.path as string)
         .filter(
@@ -45,7 +44,12 @@ export function createOctokitClient(token: string): GitHubClient {
     async getFile(owner, repo, path, ref) {
       const res = await octokit.rest.repos.getContent({ owner, repo, path, ref });
       const data = res.data as { content?: string; sha?: string; type?: string };
-      if (!data || Array.isArray(data) || data.type !== 'file' || typeof data.content !== 'string') {
+      if (
+        !data ||
+        Array.isArray(data) ||
+        data.type !== 'file' ||
+        typeof data.content !== 'string'
+      ) {
         return null;
       }
       return { content: decodeBase64(data.content), sha: data.sha as string };
@@ -84,4 +88,9 @@ export function createOctokitClient(token: string): GitHubClient {
       return { url: res.data.html_url, number: res.data.number };
     },
   };
+}
+
+/** GitHub REST client backed by Octokit with a personal access token. */
+export function createOctokitClient(token: string): GitHubClient {
+  return createGitHubClient(new Octokit({ auth: token }));
 }

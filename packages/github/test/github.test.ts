@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { createHmac } from 'node:crypto';
+import { createHmac, generateKeyPairSync } from 'node:crypto';
 import {
   applyFixesToHtmlFiles,
+  createGitHubAppClient,
   openFixPullRequest,
   verifyWebhookSignature,
 } from '../src/index.js';
@@ -123,6 +124,23 @@ describe('openFixPullRequest', () => {
 
     expect(result).toBeNull();
     expect(client.createdBranches).toEqual([]);
+  });
+});
+
+describe('createGitHubAppClient', () => {
+  it('returns a GitHub client without performing network calls', () => {
+    const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+    const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+
+    const client = createGitHubAppClient({
+      appId: 1,
+      privateKey: pem,
+      installationId: 2,
+    });
+
+    expect(typeof client.getBranchHead).toBe('function');
+    expect(typeof client.listHtmlFiles).toBe('function');
+    expect(typeof client.createPullRequest).toBe('function');
   });
 });
 
