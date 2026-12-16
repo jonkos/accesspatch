@@ -173,6 +173,8 @@ Later add-ons: human audit / VPAT pack.
   (done)
 - **v1.8** — project audit log: recorded mutations with actor and metadata,
   guarded paginated audit endpoint, dashboard Recent activity panel (done)
+- **v1.9** — project invitations by email: hashed single-use expiring invite
+  links, invite/revoke/accept API, dashboard invite and accept flow (done)
 
 ## 11. Non-goals
 

@@ -54,7 +54,8 @@ AccessPatch does the fixing in your repository:
 - **Agency white-label**: per-project brand name and color on reports, plus
   public share links (`GET /share/reports/:token`)
 - **User accounts and access control**: email/password accounts with sessions,
-  profile name, password change, self-service password reset by email, session
+  profile name, password change, self-service password reset by email,
+  project invitations by email with single-use links, session
   listing/revocation, per-project membership and `owner` / `editor` / `viewer`
   roles managed from the dashboard, plus rate limiting on auth endpoints (the
   `ACCESS_PATCH_TOKEN` remains an admin token for automation)
@@ -114,8 +115,8 @@ DATABASE_URL=postgresql://127.0.0.1/accesspatch_dev \
 Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
 (admin token; required for `/api/*` except health, auth and webhooks when set),
 `ACCESS_PATCH_REGISTRATION=0` (disable user signups), `PUBLIC_URL`
-(used for Stripe checkout redirect URLs and password reset links),
-`ACCESS_PATCH_RENDER=1` (use
+(used for Stripe checkout redirect URLs, password reset links and project
+invitation links), `ACCESS_PATCH_RENDER=1` (use
 Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
 scheduler), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
 pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
@@ -214,6 +215,8 @@ docs/GITHUB_APP.md GitHub App setup
   pluggable Resend/SMTP delivery, dashboard forgot/reset flow (done)
 - **v1.8** — project audit log: recorded mutations with actor and metadata,
   guarded audit endpoint, dashboard Recent activity panel (done)
+- **v1.9** — project invitations by email: single-use expiring invite links,
+  invite/revoke/accept API and dashboard flow, mail delivery (done)
 
 ## License
 

@@ -58,6 +58,15 @@ Members are managed by project owners (and the admin token):
 | POST | `/api/projects/:id/members` | `{ "email", "role": "owner" \| "editor" \| "viewer" }` | user must already be registered |
 | PATCH | `/api/projects/:id/members/:userId` | `{ "role" }` | cannot demote the last owner |
 | DELETE | `/api/projects/:id/members/:userId` | — | cannot remove the last owner |
+| GET | `/api/projects/:id/invites` | — | any member; invite list with status fields |
+| POST | `/api/projects/:id/invites` | `{ "email", "role": "owner" \| "editor" \| "viewer" }` | owner or admin token; emails a 7-day single-use link; 201 |
+| DELETE | `/api/projects/:id/invites/:inviteId` | — | revoke a pending invite (204) |
+| POST | `/api/invites/accept` | `{ "token" }` | user session only; invite email must match the session email; adds project membership |
+
+An invite link points at the dashboard (`/?invite=<token>`) and asks the
+recipient to sign in or create an account with the invited email. Invites are
+stored hashed, expire after 7 days and can be used once; creating a new invite
+for the same project and email revokes the previous pending one.
 
 Role permissions: **owner** — project settings, branding, billing, members,
 delete project; **editor** — targets, scans, fixes, reports, integrations;
@@ -88,10 +97,10 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 Every project-scoped mutation is stored with `actorType` (`user`, `admin` or
 `system`), `actorEmail` for user sessions, `action`, `entityType`, `entityId`,
 optional `metadata` and `createdAt`. Actions include `project.created`,
-`project.updated`, `member.added/updated/removed`, `target.created/updated/deleted`,
-`scan.completed/failed`, `fix.created/updated`, `report.created`,
-`pull_request.opened`, `wordpress.applied`, `shopify.applied` and
-`plan.changed`. Rows are returned newest first, support `limit`/`offset` paging
+`project.updated`, `member.added/updated/removed`, `invite.created/revoked/accepted`,
+`target.created/updated/deleted`, `scan.completed/failed`, `fix.created/updated`,
+`report.created`, `pull_request.opened`, `wordpress.applied`, `shopify.applied`
+and `plan.changed`. Rows are returned newest first, support `limit`/`offset` paging
 and are removed when the project is deleted. Most recent events are also shown
 in the dashboard **Recent activity** panel.
 

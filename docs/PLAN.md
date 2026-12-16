@@ -102,3 +102,10 @@ hosted SaaS-ready).
        events, guarded audit endpoint with pagination + tests
 3. [x] Dashboard: Recent activity panel with actor/action/details + e2e test
 4. [x] Docs/site update, final build/tests/CI
+
+## v1.9 — project invitations by email
+
+1. [x] Store: project_invites table, create/list/revoke/accept + tests
+2. [x] API: invite endpoints, accept flow, audit events, invite email + tests
+3. [x] Dashboard: invite form, invite status table, accept-link flow + e2e test
+4. [x] Docs/site update, final build/tests/CI
