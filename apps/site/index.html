@@ -29,6 +29,7 @@
         <nav aria-label="Primary">
           <ul class="nav-links">
             <li><a href="#why">Why</a></li>
+            <li><a href="#benefits">Benefits</a></li>
             <li><a href="#features">Features</a></li>
             <li><a href="#how">How it works</a></li>
             <li><a href="#pricing">Pricing</a></li>
@@ -73,6 +74,30 @@
               <div><dt>License</dt><dd>AGPL-3.0</dd></div>
             </dl>
           </aside>
+        </div>
+      </section>
+
+      <section class="showcase" aria-labelledby="showcase-title">
+        <div class="container">
+          <div class="showcase-head">
+            <p class="eyebrow">Inside the dashboard</p>
+            <h2 id="showcase-title">From scan to fix on one screen.</h2>
+            <p>
+              Issues arrive mapped to WCAG, with severity, status and fix state. Open a pull
+              request, apply a CMS fix or generate a dated report from the same view.
+            </p>
+          </div>
+          <figure class="shot">
+            <img
+              src="./screenshots/dashboard.png"
+              width="2560"
+              height="1680"
+              loading="lazy"
+              decoding="async"
+              alt="AccessPatch dashboard showing the Storefront target, a list of WCAG issues with severity and status badges, and fix states including applied and PR opened."
+            />
+            <figcaption>Demo data — target issues, fix states and scan history.</figcaption>
+          </figure>
         </div>
       </section>
 
@@ -125,10 +150,73 @@
         </div>
       </section>
 
-      <section id="features" class="section band">
+      <section id="benefits" class="section band">
         <div class="container">
           <div class="section-head">
             <p class="section-index">02</p>
+            <h2>What you get</h2>
+          </div>
+          <p class="section-lead">Fewer tickets, a cleaner source tree and evidence you can hand over.</p>
+
+          <ul class="benefits">
+            <li>
+              <p class="benefit-tag">Ownership</p>
+              <h3>Fixes stay yours</h3>
+              <p>
+                Every change lands in your repository as a reviewable diff. Cancel a hosted
+                plan and the fixes remain; there is no widget script to remove.
+              </p>
+            </li>
+            <li>
+              <p class="benefit-tag">Time</p>
+              <h3>Less remediation busywork</h3>
+              <p>
+                Common markup problems are repaired automatically: alt text, labels, iframe
+                titles, table headers, skip links and positive tabindex. Developers review
+                instead of retyping the same patch.
+              </p>
+            </li>
+            <li>
+              <p class="benefit-tag">Evidence</p>
+              <h3>Dated proof for EAA and ADA</h3>
+              <p>
+                HTML and PDF reports map each issue to WCAG 2.2 AA and EN 301 549, with a
+                public share link. Show a client, auditor or procurement team what was checked
+                and when.
+              </p>
+            </li>
+            <li>
+              <p class="benefit-tag">Monitoring</p>
+              <h3>Regressions caught early</h3>
+              <p>
+                Scheduled scans compare each run with the last. New, fixed and regressed issues
+                are tracked, so a deploy does not quietly undo the work.
+              </p>
+            </li>
+            <li>
+              <p class="benefit-tag">Fit</p>
+              <h3>Works with your stack</h3>
+              <p>
+                GitHub pull requests for source fixes, WordPress and Shopify REST updates for
+                page content, plus an API and CLI for everything else.
+              </p>
+            </li>
+            <li>
+              <p class="benefit-tag">Freedom</p>
+              <h3>No lock-in, no overlay</h3>
+              <p>
+                Run the whole stack under AGPL-3.0 with Docker Compose, or use the hosted
+                version. Your data stays in your Postgres, not behind a vendor script.
+              </p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section id="features" class="section">
+        <div class="container">
+          <div class="section-head">
+            <p class="section-index">03</p>
             <h2>What it does</h2>
           </div>
 
@@ -195,7 +283,7 @@
       <section id="how" class="section">
         <div class="container">
           <div class="section-head">
-            <p class="section-index">03</p>
+            <p class="section-index">04</p>
             <h2>How it works</h2>
           </div>
 
@@ -227,7 +315,7 @@
       <section id="pricing" class="section band">
         <div class="container">
           <div class="section-head">
-            <p class="section-index">04</p>
+            <p class="section-index">05</p>
             <h2>Pricing</h2>
           </div>
           <p class="section-lead">
@@ -284,7 +372,7 @@
         <div class="container status-grid">
           <div>
             <div class="section-head">
-              <p class="section-index">05</p>
+              <p class="section-index">06</p>
               <h2>Status</h2>
             </div>
             <dl class="facts">
