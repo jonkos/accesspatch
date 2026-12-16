@@ -213,6 +213,20 @@ export default function App() {
     });
   }
 
+  function handleDownloadPdf(report: ReportRecord): void {
+    void guard(async () => {
+      const blob = await api.downloadReportPdf(report.id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `accesspatch-report-${report.id}.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
+  }
+
   function handleShareReport(report: ReportRecord): void {
     if (!report.shareToken) return;
     const url = `${window.location.origin}/share/reports/${report.shareToken}`;
@@ -416,6 +430,7 @@ export default function App() {
             onGenerateReport={handleGenerateReport}
             onViewReport={handleViewReport}
             onShareReport={handleShareReport}
+            onDownloadPdf={handleDownloadPdf}
             onPullRequest={handlePullRequest}
             onApplyWordPress={handleApplyWordPress}
             onApplyShopify={handleApplyShopify}
@@ -697,6 +712,7 @@ interface TargetViewProps {
   onGenerateReport: () => void;
   onViewReport: (report: ReportRecord) => void;
   onShareReport: (report: ReportRecord) => void;
+  onDownloadPdf: (report: ReportRecord) => void;
   onPullRequest: () => void;
   onApplyWordPress: () => void;
   onApplyShopify: () => void;
@@ -898,6 +914,13 @@ function TargetView(props: TargetViewProps) {
                       onClick={() => props.onViewReport(report)}
                     >
                       View
+                    </button>{' '}
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => props.onDownloadPdf(report)}
+                    >
+                      PDF
                     </button>
                   </td>
                 </tr>

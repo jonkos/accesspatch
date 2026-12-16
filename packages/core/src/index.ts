@@ -13,6 +13,7 @@ export {
   fixFormLabel,
   fixTableHeaderScope,
   fixSkipLink,
+  fixPositiveTabindex,
   fixers,
   fixerCatalog,
 } from './fix/index.js';

@@ -159,6 +159,8 @@ Later add-ons: human audit / VPAT pack.
   deployment hardening (done)
 - **v1.2** — plan usage limits (schedules, daily scan quota), Billing Portal,
   dashboard polish, Postgres tests in CI (done)
+- **v1.3** — more rules/fixers (positive tabindex, empty headings, heading
+  order), PDF report export, API reference and dashboard e2e smoke test (done)
 
 ## 11. Non-goals
 

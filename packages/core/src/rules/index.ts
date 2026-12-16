@@ -8,6 +8,9 @@ import { formLabel } from './form-label.js';
 import { iframeTitle } from './iframe-title.js';
 import { thScope } from './th-scope.js';
 import { skipLink } from './skip-link.js';
+import { positiveTabindex } from './positive-tabindex.js';
+import { emptyHeading } from './empty-heading.js';
+import { headingOrder } from './heading-order.js';
 
 export const rules: Rule[] = [
   htmlHasLang,
@@ -19,4 +22,7 @@ export const rules: Rule[] = [
   iframeTitle,
   thScope,
   skipLink,
+  positiveTabindex,
+  emptyHeading,
+  headingOrder,
 ];

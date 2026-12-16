@@ -27,14 +27,16 @@ AccessPatch does the fixing in your repository:
 ## Features
 
 - Rule engine with WCAG rules: `html-has-lang`, `document-title`, `image-alt`,
-  `link-name`, `button-name`, `form-label`, `iframe-title`, `th-scope`, `skip-link`
+  `link-name`, `button-name`, `form-label`, `iframe-title`, `th-scope`, `skip-link`,
+  `positive-tabindex`, `empty-heading`, `heading-order`
 - **Playwright + axe-core URL scanner** (`packages/scanner`): renders pages in
   headless Chromium and runs axe-core, mapped to WCAG issues
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
   `fixHtmlLang` sets `lang` when an explicit language is provided;
   `fixDocumentTitle` adds or fills `<title>`; `fixIframeTitle` adds iframe titles;
   `fixFormLabel` adds `aria-label` from placeholders; `fixTableHeaderScope` adds
-  `scope` to `<th>`; `fixSkipLink` inserts a skip link; `fixHtml` applies all fixers
+  `scope` to `<th>`; `fixSkipLink` inserts a skip link; `fixPositiveTabindex`
+  resets positive `tabindex` to 0; `fixHtml` applies all fixers
 - `accesspatch scan <url|file> [--render] [--json]` CLI
 - `accesspatch fix <file|dir> [--write]` CLI
 - **English landing site** in `apps/site` (deployed to GitHub Pages)
@@ -43,7 +45,8 @@ AccessPatch does the fixing in your repository:
 - **Fastify API** (`apps/api`) with token auth: projects, targets, scans, issues,
   fixes and reports; scan runner with daily/weekly scheduler and regression history
 - **Compliance reports** (`packages/report`): dated HTML report mapped to
-  WCAG 2.2 AA, EAA / EN 301 549 and ADA
+  WCAG 2.2 AA, EAA / EN 301 549 and ADA, exportable as PDF (authenticated and
+  through public share links)
 - **Persistence** (`packages/store`): in-memory or Postgres (`DATABASE_URL`),
   migrations applied at startup
 - **React dashboard** (`apps/web`): projects, targets, issues, fixes and reports;
@@ -118,7 +121,8 @@ webhooks re-scan matching targets. `POST /api/targets/:id/wordpress/apply` and
 `POST /api/projects/:id/billing-portal` opens the Stripe Billing Portal;
 `POST /api/stripe/webhook` verifies the signature and updates the project plan.
 Plan limits are enforced on target creation, target schedule updates and scans
-(daily quotas). See [docs/DEPLOY.md](docs/DEPLOY.md) for production deployment.
+(daily quotas). See [docs/API.md](docs/API.md) for the full endpoint reference
+and [docs/DEPLOY.md](docs/DEPLOY.md) for production deployment.
 
 To run the Postgres-backed tests locally, point `TEST_DATABASE_URL` at a test
 database:
@@ -164,6 +168,9 @@ apps/cli          `accesspatch` command line tool
 apps/site         English landing site (static HTML/CSS)
 docs/PLAN.md      build plan and subgoals
 docs/SPEC.md      product and MVP specification
+docs/API.md       REST API reference
+docs/DEPLOY.md    deployment guide
+docs/GITHUB_APP.md GitHub App setup
 ```
 
 ## Roadmap
@@ -177,6 +184,10 @@ docs/SPEC.md      product and MVP specification
   integration (done)
 - **v1.1** — Shopify integration, plans/limits, Stripe billing, production
   deployment hardening (done)
+- **v1.2** — plan usage limits (schedules, daily scan quota), Billing Portal,
+  dashboard polish, Postgres tests in CI (done)
+- **v1.3** — more rules/fixers, PDF report export, API reference, dashboard
+  end-to-end smoke test (done)
 
 ## License
 

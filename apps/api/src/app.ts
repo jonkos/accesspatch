@@ -29,6 +29,7 @@ import {
   type BillingClient,
 } from '@accesspatch/billing';
 import { runScan } from './runner.js';
+import { renderReportPdf } from './pdf.js';
 
 export interface AppOptions {
   repo: Repository;
@@ -394,11 +395,49 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     return reply.type('text/html').send(report.html);
   });
 
+  app.get<{ Params: { id: string } }>('/api/reports/:id/pdf', async (request, reply) => {
+    const report = await repo.getReport(request.params.id);
+    if (!report) return reply.code(404).send({ error: 'Report not found' });
+    try {
+      const pdf = await renderReportPdf(report.html);
+      return reply
+        .type('application/pdf')
+        .header(
+          'content-disposition',
+          `attachment; filename="accesspatch-report-${report.id}.pdf"`,
+        )
+        .send(pdf);
+    } catch (err) {
+      return reply
+        .code(500)
+        .send({ error: err instanceof Error ? err.message : 'PDF generation failed' });
+    }
+  });
+
   // Public, shareable report link (no API token required).
   app.get<{ Params: { token: string } }>('/share/reports/:token', async (request, reply) => {
     const report = await repo.getReportByShareToken(request.params.token);
     if (!report) return reply.code(404).send({ error: 'Report not found' });
     return reply.type('text/html').send(report.html);
+  });
+
+  app.get<{ Params: { token: string } }>('/share/reports/:token/pdf', async (request, reply) => {
+    const report = await repo.getReportByShareToken(request.params.token);
+    if (!report) return reply.code(404).send({ error: 'Report not found' });
+    try {
+      const pdf = await renderReportPdf(report.html);
+      return reply
+        .type('application/pdf')
+        .header(
+          'content-disposition',
+          `attachment; filename="accesspatch-report-${report.id}.pdf"`,
+        )
+        .send(pdf);
+    } catch (err) {
+      return reply
+        .code(500)
+        .send({ error: err instanceof Error ? err.message : 'PDF generation failed' });
+    }
   });
 
   // GitHub

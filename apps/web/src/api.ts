@@ -36,6 +36,15 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.text()) as unknown as T;
 }
 
+async function downloadPdf(path: string): Promise<Blob> {
+  const headers: Record<string, string> = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await fetch(path, { headers });
+  if (res.status === 401) throw new UnauthorizedError('Unauthorized');
+  if (!res.ok) throw new Error(`Request failed (${res.status})`);
+  return res.blob();
+}
+
 export const api = {
   listProjects: () => request<Project[]>('/api/projects'),
   createProject: (name: string) =>
@@ -125,4 +134,5 @@ export const api = {
   listReports: (targetId: string) =>
     request<ReportRecord[]>(`/api/reports?targetId=${encodeURIComponent(targetId)}`),
   getReport: (id: string) => request<ReportRecord>(`/api/reports/${id}`),
+  downloadReportPdf: (id: string) => downloadPdf(`/api/reports/${id}/pdf`),
 };

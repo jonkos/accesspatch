@@ -51,3 +51,11 @@ hosted SaaS-ready).
 3. [x] Dashboard: Shopify apply button + checkout result notice
 4. [x] CI: Postgres tests with a Postgres service
 5. [x] Docs/site update, final build/tests/CI
+
+## v1.3 — reporting and developer experience
+
+1. [x] More rules/fixers: positive-tabindex, empty-heading, heading-order
+2. [x] PDF report export (authenticated + public share) and dashboard button
+3. [x] API reference (docs/API.md)
+4. [x] Dashboard end-to-end smoke test
+5. [x] Docs/site update, final build/tests/CI

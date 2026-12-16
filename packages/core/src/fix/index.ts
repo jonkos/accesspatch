@@ -6,6 +6,7 @@ import { iframeTitleFixer } from './iframe-title.js';
 import { formLabelFixer } from './form-label.js';
 import { thScopeFixer } from './th-scope.js';
 import { skipLinkFixer } from './skip-link.js';
+import { positiveTabindexFixer } from './positive-tabindex.js';
 
 export { fixImageAlt } from './image-alt.js';
 export { fixHtmlLang } from './html-lang.js';
@@ -14,6 +15,7 @@ export { fixIframeTitle } from './iframe-title.js';
 export { fixFormLabel } from './form-label.js';
 export { fixTableHeaderScope } from './th-scope.js';
 export { fixSkipLink } from './skip-link.js';
+export { fixPositiveTabindex } from './positive-tabindex.js';
 
 export const fixers: Fixer[] = [
   imageAltFixer,
@@ -23,6 +25,7 @@ export const fixers: Fixer[] = [
   formLabelFixer,
   thScopeFixer,
   skipLinkFixer,
+  positiveTabindexFixer,
 ];
 
 export interface FixerInfo {
