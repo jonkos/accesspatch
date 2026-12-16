@@ -167,6 +167,78 @@ describe('InMemoryRepository', () => {
     expect(await repo.getSessionByTokenHash('s1', '2026-01-01T00:00:00.000Z')).toBeNull();
   });
 
+  it('creates, accepts and revokes project invitations', async () => {
+    const repo = new InMemoryRepository();
+    const project = await repo.createProject('Invites');
+    const first = await repo.createProjectInvite({
+      projectId: project.id,
+      email: 'invitee@example.com',
+      role: 'editor',
+      tokenHash: 'invite-hash-1',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(first.role).toBe('editor');
+    expect(first.acceptedAt).toBeNull();
+    expect((await repo.listProjectInvites(project.id)).map((invite) => invite.id)).toEqual([
+      first.id,
+    ]);
+
+    const second = await repo.createProjectInvite({
+      projectId: project.id,
+      email: 'invitee@example.com',
+      role: 'viewer',
+      tokenHash: 'invite-hash-2',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    const afterSecond = await repo.listProjectInvites(project.id);
+    expect(afterSecond.find((invite) => invite.id === first.id)?.revokedAt).toBeTruthy();
+    expect(afterSecond.find((invite) => invite.id === second.id)?.revokedAt).toBeNull();
+
+    expect(
+      await repo.getProjectInviteByTokenHash('invite-hash-1', '2026-01-01T00:00:00.000Z'),
+    ).toBeNull();
+    expect(
+      (await repo.getProjectInviteByTokenHash('invite-hash-2', '2026-01-01T00:00:00.000Z'))?.id,
+    ).toBe(second.id);
+
+    const accepted = await repo.acceptProjectInvite(
+      'invite-hash-2',
+      '2026-01-01T00:00:00.000Z',
+    );
+    expect(accepted?.acceptedAt).toBe('2026-01-01T00:00:00.000Z');
+    expect(
+      await repo.acceptProjectInvite('invite-hash-2', '2026-01-01T00:00:00.000Z'),
+    ).toBeNull();
+    expect(
+      await repo.acceptProjectInvite('invite-hash-2', '3000-01-01T00:00:00.000Z'),
+    ).toBeNull();
+
+    const third = await repo.createProjectInvite({
+      projectId: project.id,
+      email: 'other@example.com',
+      role: 'viewer',
+      tokenHash: 'invite-hash-3',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(await repo.revokeProjectInvite(project.id, third.id)).toBe(true);
+    expect(await repo.revokeProjectInvite(project.id, third.id)).toBe(false);
+
+    const expired = await repo.createProjectInvite({
+      projectId: project.id,
+      email: 'late@example.com',
+      role: 'viewer',
+      tokenHash: 'invite-hash-4',
+      expiresAt: '2000-01-01T00:00:00.000Z',
+    });
+    expect(
+      await repo.acceptProjectInvite('invite-hash-4', '2026-01-01T00:00:00.000Z'),
+    ).toBeNull();
+    expect(expired.expiresAt).toBe('2000-01-01T00:00:00.000Z');
+
+    await repo.deleteProject(project.id);
+    expect(await repo.listProjectInvites(project.id)).toEqual([]);
+  });
+
   it('records audit events newest first with paging and project scoping', async () => {
     const repo = new InMemoryRepository();
     const project = await repo.createProject('Audit');

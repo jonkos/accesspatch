@@ -144,6 +144,55 @@ const langIssue: Issue = {
     expect((await repo.updateUserProfile(user.id, { name: 'PG New' }))?.name).toBe('PG New');
   });
 
+  it('persists project invitations with revocation and acceptance', async () => {
+    const project = await repo.createProject('PG Invites');
+    const first = await repo.createProjectInvite({
+      projectId: project.id,
+      email: 'pg-invitee@example.com',
+      role: 'editor',
+      tokenHash: 'pg-invite-hash-1',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(first.role).toBe('editor');
+    expect(await repo.listProjectInvites(project.id)).toHaveLength(1);
+
+    const second = await repo.createProjectInvite({
+      projectId: project.id,
+      email: 'pg-invitee@example.com',
+      role: 'viewer',
+      tokenHash: 'pg-invite-hash-2',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    const list = await repo.listProjectInvites(project.id);
+    expect(list.find((invite) => invite.id === first.id)?.revokedAt).toBeTruthy();
+    expect(list.find((invite) => invite.id === second.id)?.revokedAt).toBeNull();
+
+    expect(
+      await repo.getProjectInviteByTokenHash('pg-invite-hash-1', '2026-01-01T00:00:00.000Z'),
+    ).toBeNull();
+    const accepted = await repo.acceptProjectInvite(
+      'pg-invite-hash-2',
+      '2026-01-01T00:00:00.000Z',
+    );
+    expect(accepted?.acceptedAt).toBe('2026-01-01T00:00:00.000Z');
+    expect(
+      await repo.acceptProjectInvite('pg-invite-hash-2', '2026-01-01T00:00:00.000Z'),
+    ).toBeNull();
+
+    const third = await repo.createProjectInvite({
+      projectId: project.id,
+      email: 'pg-other@example.com',
+      role: 'viewer',
+      tokenHash: 'pg-invite-hash-3',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(await repo.revokeProjectInvite(project.id, third.id)).toBe(true);
+    expect(await repo.revokeProjectInvite(project.id, third.id)).toBe(false);
+
+    await repo.deleteProject(project.id);
+    expect(await repo.listProjectInvites(project.id)).toEqual([]);
+  });
+
   it('persists audit events with metadata and paging', async () => {
     const project = await repo.createProject('PG Audit');
     const other = await repo.createProject('Other Audit');

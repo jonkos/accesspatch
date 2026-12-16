@@ -8,8 +8,10 @@ import type {
   IssueRecord,
   IssueStatus,
   NewAuditEvent,
+  NewProjectInvite,
   NewTarget,
   Project,
+  ProjectInvite,
   ProjectMember,
   ProjectRole,
   ReportRecord,
@@ -152,6 +154,19 @@ function mapAuditEvent(row: Row): AuditEvent {
     entityType: row.entity_type ?? null,
     entityId: row.entity_id ?? null,
     metadata,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapProjectInvite(row: Row): ProjectInvite {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    email: row.email,
+    role: row.role,
+    expiresAt: iso(row.expires_at),
+    acceptedAt: row.accepted_at ? iso(row.accepted_at) : null,
+    revokedAt: row.revoked_at ? iso(row.revoked_at) : null,
     createdAt: iso(row.created_at),
   };
 }
@@ -680,6 +695,78 @@ export class PostgresRepository implements Repository {
       [userId],
     );
     return res.rows.map(mapProject);
+  }
+
+  async createProjectInvite(input: NewProjectInvite): Promise<ProjectInvite> {
+    const res = await this.pool.query(
+      `with revoked as (
+         update project_invites
+            set revoked_at = now()
+          where project_id = $1 and email = $2
+            and accepted_at is null and revoked_at is null
+       )
+       insert into project_invites
+         (project_id, email, role, token_hash, expires_at, invited_by)
+       values ($1, $2, $3, $4, $5, $6)
+       returning *`,
+      [
+        input.projectId,
+        input.email,
+        input.role,
+        input.tokenHash,
+        input.expiresAt,
+        input.invitedBy ?? null,
+      ],
+    );
+    return mapProjectInvite(res.rows[0]);
+  }
+
+  async listProjectInvites(projectId: string): Promise<ProjectInvite[]> {
+    const res = await this.pool.query(
+      'select * from project_invites where project_id = $1 order by created_at desc',
+      [projectId],
+    );
+    return res.rows.map(mapProjectInvite);
+  }
+
+  async getProjectInviteByTokenHash(
+    tokenHash: string,
+    nowIso: string,
+  ): Promise<ProjectInvite | null> {
+    const res = await this.pool.query(
+      `select * from project_invites
+       where token_hash = $1
+         and accepted_at is null
+         and revoked_at is null
+         and expires_at > $2`,
+      [tokenHash, nowIso],
+    );
+    return res.rows[0] ? mapProjectInvite(res.rows[0]) : null;
+  }
+
+  async acceptProjectInvite(tokenHash: string, nowIso: string): Promise<ProjectInvite | null> {
+    const res = await this.pool.query(
+      `update project_invites
+          set accepted_at = $2
+        where token_hash = $1
+          and accepted_at is null
+          and revoked_at is null
+          and expires_at > $2
+        returning *`,
+      [tokenHash, nowIso],
+    );
+    return res.rows[0] ? mapProjectInvite(res.rows[0]) : null;
+  }
+
+  async revokeProjectInvite(projectId: string, inviteId: string): Promise<boolean> {
+    const res = await this.pool.query(
+      `update project_invites
+          set revoked_at = now()
+        where id = $1 and project_id = $2
+          and accepted_at is null and revoked_at is null`,
+      [inviteId, projectId],
+    );
+    return (res.rowCount ?? 0) > 0;
   }
 
   async createAuditEvent(input: NewAuditEvent): Promise<AuditEvent> {

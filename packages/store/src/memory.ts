@@ -8,8 +8,10 @@ import type {
   IssueRecord,
   IssueStatus,
   NewAuditEvent,
+  NewProjectInvite,
   NewTarget,
   Project,
+  ProjectInvite,
   ProjectMember,
   ProjectRole,
   ReportRecord,
@@ -52,6 +54,10 @@ export class InMemoryRepository implements Repository {
   private members = new Map<
     string,
     { projectId: string; userId: string; role: ProjectRole; createdAt: string }
+  >();
+  private invites = new Map<
+    string,
+    ProjectInvite & { tokenHash: string; invitedBy: string | null }
   >();
 
   async listProjects(): Promise<Project[]> {
@@ -121,6 +127,9 @@ export class InMemoryRepository implements Repository {
       if (member.projectId === id) this.members.delete(`${member.projectId}:${member.userId}`);
     }
     this.auditEvents = this.auditEvents.filter((event) => event.projectId !== id);
+    for (const [tokenHash, invite] of [...this.invites.entries()]) {
+      if (invite.projectId === id) this.invites.delete(tokenHash);
+    }
     this.projects.delete(id);
     return true;
   }
@@ -610,4 +619,85 @@ export class InMemoryRepository implements Repository {
       .filter((project) => projectIds.has(project.id))
       .sort(byCreated);
   }
+
+  async createProjectInvite(input: NewProjectInvite): Promise<ProjectInvite> {
+    for (const invite of this.invites.values()) {
+      if (
+        invite.projectId === input.projectId &&
+        invite.email === input.email &&
+        !invite.acceptedAt &&
+        !invite.revokedAt
+      ) {
+        invite.revokedAt = now();
+      }
+    }
+    const invite: ProjectInvite & { tokenHash: string; invitedBy: string | null } = {
+      id: randomUUID(),
+      projectId: input.projectId,
+      email: input.email,
+      role: input.role,
+      tokenHash: input.tokenHash,
+      invitedBy: input.invitedBy ?? null,
+      expiresAt: input.expiresAt,
+      acceptedAt: null,
+      revokedAt: null,
+      createdAt: now(),
+    };
+    this.invites.set(invite.tokenHash, invite);
+    return toProjectInvite(invite);
+  }
+
+  async listProjectInvites(projectId: string): Promise<ProjectInvite[]> {
+    return [...this.invites.values()]
+      .filter((invite) => invite.projectId === projectId)
+      .slice()
+      .reverse()
+      .map(toProjectInvite);
+  }
+
+  async getProjectInviteByTokenHash(
+    tokenHash: string,
+    nowIso: string,
+  ): Promise<ProjectInvite | null> {
+    const invite = this.invites.get(tokenHash);
+    if (!invite || invite.acceptedAt || invite.revokedAt) return null;
+    if (new Date(invite.expiresAt).getTime() <= new Date(nowIso).getTime()) return null;
+    return toProjectInvite(invite);
+  }
+
+  async acceptProjectInvite(tokenHash: string, nowIso: string): Promise<ProjectInvite | null> {
+    const invite = this.invites.get(tokenHash);
+    if (!invite || invite.acceptedAt || invite.revokedAt) return null;
+    if (new Date(invite.expiresAt).getTime() <= new Date(nowIso).getTime()) return null;
+    invite.acceptedAt = nowIso;
+    return toProjectInvite(invite);
+  }
+
+  async revokeProjectInvite(projectId: string, inviteId: string): Promise<boolean> {
+    for (const invite of this.invites.values()) {
+      if (
+        invite.projectId === projectId &&
+        invite.id === inviteId &&
+        !invite.acceptedAt &&
+        !invite.revokedAt
+      ) {
+        invite.revokedAt = now();
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
+function toProjectInvite(invite: ProjectInvite): ProjectInvite {
+  return {
+    id: invite.id,
+    projectId: invite.projectId,
+    email: invite.email,
+    role: invite.role,
+    expiresAt: invite.expiresAt,
+    acceptedAt: invite.acceptedAt,
+    revokedAt: invite.revokedAt,
+    createdAt: invite.createdAt,
+  };
 }

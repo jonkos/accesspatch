@@ -75,6 +75,26 @@ export interface ProjectMember {
   createdAt: string;
 }
 
+export interface ProjectInvite {
+  id: string;
+  projectId: string;
+  email: string;
+  role: ProjectRole;
+  expiresAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+export interface NewProjectInvite {
+  projectId: string;
+  email: string;
+  role: ProjectRole;
+  tokenHash: string;
+  expiresAt: string;
+  invitedBy?: string | null;
+}
+
 export interface Target {
   id: string;
   projectId: string;
@@ -262,6 +282,13 @@ export interface Repository {
   removeProjectMember(projectId: string, userId: string): Promise<boolean>;
   listProjectMembers(projectId: string): Promise<ProjectMember[]>;
   listProjectsForUser(userId: string): Promise<Project[]>;
+
+  // Project invitations
+  createProjectInvite(input: NewProjectInvite): Promise<ProjectInvite>;
+  listProjectInvites(projectId: string): Promise<ProjectInvite[]>;
+  getProjectInviteByTokenHash(tokenHash: string, now: string): Promise<ProjectInvite | null>;
+  acceptProjectInvite(tokenHash: string, now: string): Promise<ProjectInvite | null>;
+  revokeProjectInvite(projectId: string, inviteId: string): Promise<boolean>;
 
   // Audit log
   createAuditEvent(input: NewAuditEvent): Promise<AuditEvent>;
