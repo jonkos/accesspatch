@@ -33,7 +33,11 @@ Exempt from credentials:
 | POST | `/api/auth/login` | `{ "email", "password" }` | `{ user, token }`, 401 on bad credentials |
 | POST | `/api/auth/logout` | — | deletes the current session |
 | GET | `/api/auth/me` | — | `{ kind: "user" \| "admin" \| "open", user? }` |
-| POST | `/api/auth/password` | `{ "currentPassword", "newPassword" (8+) }` | user session only; 401 on wrong current password |
+| PATCH | `/api/auth/me` | `{ "name": string \| null }` | user session only |
+| GET | `/api/auth/sessions` | — | active sessions with `current` flag |
+| DELETE | `/api/auth/sessions/:id` | — | revoke one session (204) |
+| DELETE | `/api/auth/sessions` | — | revoke all other sessions `{ revoked }` |
+| POST | `/api/auth/password` | `{ "currentPassword", "newPassword" (8+) }` | user session only; 401 on wrong current password; revokes other sessions |
 
 `POST /api/auth/register` and `POST /api/auth/login` are rate limited per IP
 (default 30 attempts per 10 minutes) and answer `429` with a `Retry-After`
@@ -77,6 +81,7 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 
 | Method | Path | Body | Notes |
 |---|---|---|---|
+| GET | `/api/projects/:id/usage` | — | `{ plan, targets: { used, limit }, scans24h: { used, limit } }` |
 | GET | `/api/projects/:id/targets` | — | |
 | POST | `/api/projects/:id/targets` | `{ "name", "url", "repoOwner"?, "repoName"?, "branch"?, "schedule"? }` | 201; enforces plan limits |
 | GET | `/api/targets/:id` | — | |

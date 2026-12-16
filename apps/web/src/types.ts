@@ -9,6 +9,19 @@ export interface Project {
   createdAt: string;
 }
 
+export interface SessionInfo {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  current: boolean;
+}
+
+export interface Usage {
+  plan: string;
+  targets: { used: number; limit: number };
+  scans24h: { used: number; limit: number };
+}
+
 export interface ProjectMember {
   projectId: string;
   userId: string;

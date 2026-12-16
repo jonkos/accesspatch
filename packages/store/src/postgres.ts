@@ -495,6 +495,40 @@ export class PostgresRepository implements Repository {
     return (res.rowCount ?? 0) > 0;
   }
 
+  async updateUserProfile(
+    userId: string,
+    patch: { name?: string | null },
+  ): Promise<User | null> {
+    if (patch.name !== undefined) {
+      await this.pool.query('update users set name = $2 where id = $1', [userId, patch.name]);
+    }
+    return this.getUser(userId);
+  }
+
+  async listSessionsForUser(userId: string, nowIso: string): Promise<SessionRecord[]> {
+    const res = await this.pool.query(
+      'select * from sessions where user_id = $1 and expires_at > $2 order by created_at desc',
+      [userId, nowIso],
+    );
+    return res.rows.map(mapSession);
+  }
+
+  async deleteSessionById(userId: string, sessionId: string): Promise<boolean> {
+    const res = await this.pool.query(
+      'delete from sessions where id = $1 and user_id = $2',
+      [sessionId, userId],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async deleteOtherSessions(userId: string, keepTokenHash: string): Promise<number> {
+    const res = await this.pool.query(
+      'delete from sessions where user_id = $1 and token_hash <> $2',
+      [userId, keepTokenHash],
+    );
+    return res.rowCount ?? 0;
+  }
+
   async createSession(input: {
     userId: string;
     tokenHash: string;

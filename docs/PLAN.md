@@ -76,3 +76,12 @@ hosted SaaS-ready).
 3. [x] Dashboard project members management UI
 4. [x] E2E test for dashboard registration flow
 5. [x] Docs/site update, final build/tests/CI
+
+## v1.6 — account settings, sessions and usage
+
+1. [x] Store: session listing/revocation, profile update + tests
+2. [x] API: PATCH me, sessions endpoints, password revokes other sessions,
+       usage endpoint + tests
+3. [x] Dashboard: account panel, usage display, delete project/target actions
+4. [x] E2E test extension for account panel and usage display
+5. [x] Docs/site update, final build/tests/CI

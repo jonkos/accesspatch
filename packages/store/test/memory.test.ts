@@ -94,6 +94,7 @@ describe('InMemoryRepository', () => {
     expect((await repo.getUserByEmail('alice@example.com'))?.passwordHash).toBe('hash');
     expect(await repo.updateUserPassword(user.id, 'hash2')).toBe(true);
     expect((await repo.getUserByEmail('alice@example.com'))?.passwordHash).toBe('hash2');
+    expect((await repo.updateUserProfile(user.id, { name: 'Alice B' }))?.name).toBe('Alice B');
 
     const session = await repo.createSession({
       userId: user.id,
@@ -114,7 +115,21 @@ describe('InMemoryRepository', () => {
     expect((await repo.updateProjectMember(project.id, user.id, 'viewer'))?.role).toBe('viewer');
     expect((await repo.listProjectMembers(project.id)).map((m) => m.role)).toEqual(['viewer']);
     expect(await repo.removeProjectMember(project.id, user.id)).toBe(true);
-    expect(await repo.deleteSession('th1')).toBe(true);
+
+    const secondSession = await repo.createSession({
+      userId: user.id,
+      tokenHash: 'th2',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(
+      (
+        await repo.listSessionsForUser(user.id, '2026-01-01T00:00:00.000Z')
+      ).map((item) => item.id),
+    ).toEqual(expect.arrayContaining([session.id, secondSession.id]));
+    expect(await repo.deleteOtherSessions(user.id, 'th1')).toBe(1);
+    expect(await repo.getSessionByTokenHash('th2', '2026-01-01T00:00:00.000Z')).toBeNull();
+    expect(await repo.deleteSessionById(user.id, session.id)).toBe(true);
+    expect(await repo.deleteSession('th1')).toBe(false);
   });
 
   it('stores fixes and reports and cascades deletes', async () => {

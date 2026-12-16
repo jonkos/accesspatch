@@ -65,6 +65,14 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByLabel('Project name').fill('Account project');
       await page.getByRole('button', { name: 'Create project', exact: true }).click();
       await page.getByRole('button', { name: 'Account project', exact: true }).waitFor();
+
+      await page.getByRole('button', { name: 'Account project', exact: true }).click();
+      await page.getByRole('heading', { name: 'Account project', exact: true }).waitFor();
+      await page.getByText(/targets 0\/1/).waitFor();
+
+      await page.getByRole('button', { name: 'Account', exact: true }).click();
+      await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
+      await page.getByText(/Signed in as e2e-/).waitFor();
     } finally {
       await browser.close();
     }

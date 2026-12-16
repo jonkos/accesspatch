@@ -6,7 +6,9 @@ import type {
   ProjectMember,
   ReportRecord,
   Scan,
+  SessionInfo,
   Target,
+  Usage,
   FixRecord,
 } from './types';
 
@@ -27,6 +29,13 @@ export default function App() {
   const [members, setMembers] = useState<ProjectMember[]>([]);
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<ProjectMember['role']>('viewer');
+  const [usage, setUsage] = useState<Usage | null>(null);
+  const [showAccount, setShowAccount] = useState(false);
+  const [accountEmail, setAccountEmail] = useState('');
+  const [accountName, setAccountName] = useState('');
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
   const [targets, setTargets] = useState<Target[]>([]);
   const [target, setTarget] = useState<Target | null>(null);
   const [issues, setIssues] = useState<IssueRecord[]>([]);
@@ -118,12 +127,100 @@ export default function App() {
       setNotice(null);
       setBrandNameInput(next.brandName ?? '');
       setBrandColorInput(next.brandColor ?? '');
-      const [targetList, memberList] = await Promise.all([
+      const [targetList, memberList, usageData] = await Promise.all([
         api.listTargets(next.id),
         api.listMembers(next.id),
+        api.getUsage(next.id),
       ]);
       setTargets(targetList);
       setMembers(memberList);
+      setUsage(usageData);
+    });
+  }
+
+  function handleAccountToggle(): void {
+    const next = !showAccount;
+    setShowAccount(next);
+    if (!next) return;
+    void guard(async () => {
+      const me = await api.getMe();
+      if (me.kind === 'user' && me.user) {
+        setAccountEmail(me.user.email);
+        setAccountName(me.user.name ?? '');
+        setSessions(await api.listSessions());
+      } else {
+        setAccountEmail('');
+        setAccountName('');
+        setSessions([]);
+      }
+    });
+  }
+
+  function handleSaveProfile(event: FormEvent): void {
+    event.preventDefault();
+    void guard(async () => {
+      const result = await api.updateProfile(accountName.trim() || null);
+      setAccountName(result.user.name ?? '');
+      setNotice('Profile saved.');
+    });
+  }
+
+  function handleChangePassword(event: FormEvent): void {
+    event.preventDefault();
+    void guard(async () => {
+      const result = await api.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setNotice(`Password changed. Revoked ${result.revoked} other session(s).`);
+    });
+  }
+
+  function handleRevokeSession(id: string): void {
+    void guard(async () => {
+      await api.revokeSession(id);
+      setSessions(await api.listSessions());
+      setNotice('Session revoked.');
+    });
+  }
+
+  function handleRevokeOtherSessions(): void {
+    void guard(async () => {
+      const result = await api.revokeOtherSessions();
+      setSessions(await api.listSessions());
+      setNotice(`Revoked ${result.revoked} session(s).`);
+    });
+  }
+
+  function handleDeleteProject(): void {
+    if (!project) return;
+    if (!window.confirm(`Delete project "${project.name}"? This cannot be undone.`)) return;
+    void guard(async () => {
+      await api.deleteProject(project.id);
+      resetToProjects();
+      setNotice('Project deleted.');
+    });
+  }
+
+  function handleDeleteTarget(targetItem: Target): void {
+    if (!window.confirm(`Delete target "${targetItem.name}"? This cannot be undone.`)) return;
+    void guard(async () => {
+      await api.deleteTarget(targetItem.id);
+      if (target?.id === targetItem.id) {
+        setTarget(null);
+        setIssues([]);
+        setScans([]);
+        setFixes([]);
+        setReports([]);
+      }
+      if (project) {
+        const [targetList, usageData] = await Promise.all([
+          api.listTargets(project.id),
+          api.getUsage(project.id),
+        ]);
+        setTargets(targetList);
+        setUsage(usageData);
+      }
+      setNotice('Target deleted.');
     });
   }
 
@@ -183,6 +280,7 @@ export default function App() {
         `Scan finished: ${result.scan.issueCount} issue(s) — ${result.counts.created} new, ${result.counts.fixed} fixed, ${result.counts.regressed} regressed.`,
       );
       await refreshTarget(target.id);
+      setUsage(await api.getUsage(target.projectId));
     });
   }
 
@@ -341,6 +439,7 @@ export default function App() {
       setNewTargetRepoName('');
       setNewTargetBranch('');
       setTargets((prev) => [...prev, created]);
+      setUsage(await api.getUsage(project.id));
     });
   }
 
@@ -402,6 +501,10 @@ export default function App() {
         setFixes([]);
         setReports([]);
         setAuthRequired(true);
+        setShowAccount(false);
+        setAccountEmail('');
+        setAccountName('');
+        setSessions([]);
         setNotice('Signed out.');
       });
   }
@@ -410,6 +513,7 @@ export default function App() {
     setProject(null);
     setTarget(null);
     setMembers([]);
+    setUsage(null);
     setTargets([]);
     setIssues([]);
     setScans([]);
@@ -447,6 +551,11 @@ export default function App() {
               API token
             </button>
             {getToken() ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={handleAccountToggle}>
+                Account
+              </button>
+            ) : null}
+            {getToken() ? (
               <button type="button" className="btn btn-ghost btn-sm" onClick={handleSignOut}>
                 Sign out
               </button>
@@ -477,6 +586,103 @@ export default function App() {
               </button>
             </div>
           </form>
+        )}
+
+        {showAccount && (
+          <section className="panel">
+            <h2>Account</h2>
+            {!accountEmail ? (
+              <p className="muted">
+                Account settings are available for email user sessions. The admin token is
+                managed with <code>ACCESS_PATCH_TOKEN</code>.
+              </p>
+            ) : (
+              <>
+                <p className="muted small">Signed in as {accountEmail}</p>
+                <form onSubmit={handleSaveProfile} className="row">
+                  <label htmlFor="account-name">Name</label>
+                  <input
+                    id="account-name"
+                    value={accountName}
+                    onChange={(event) => setAccountName(event.target.value)}
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm">
+                    Save profile
+                  </button>
+                </form>
+
+                <h3>Change password</h3>
+                <form onSubmit={handleChangePassword} className="row">
+                  <label htmlFor="current-password">Current password</label>
+                  <input
+                    id="current-password"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    autoComplete="current-password"
+                    required
+                  />
+                  <label htmlFor="new-password">New password</label>
+                  <input
+                    id="new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    autoComplete="new-password"
+                    minLength={8}
+                    required
+                  />
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
+                    Change password
+                  </button>
+                </form>
+
+                <h3>Sessions</h3>
+                {sessions.length === 0 ? (
+                  <p className="muted">No active sessions.</p>
+                ) : (
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Created</th>
+                        <th>Expires</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {sessions.map((item) => (
+                        <tr key={item.id}>
+                          <td>
+                            {formatDate(item.createdAt)}{' '}
+                            {item.current ? <span className="badge">current</span> : null}
+                          </td>
+                          <td>{formatDate(item.expiresAt)}</td>
+                          <td className="right">
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => handleRevokeSession(item.id)}
+                            >
+                              Revoke
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <div className="row" style={{ marginTop: '10px' }}>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleRevokeOtherSessions}
+                  >
+                    Sign out other sessions
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
         )}
 
         {error && (
@@ -568,6 +774,9 @@ export default function App() {
             onPullRequest={handlePullRequest}
             onApplyWordPress={handleApplyWordPress}
             onApplyShopify={handleApplyShopify}
+            onDeleteTarget={() => {
+              if (target) handleDeleteTarget(target);
+            }}
           />
         ) : project ? (
           <>
@@ -578,6 +787,9 @@ export default function App() {
                 </button>
                 <h1>{project.name}</h1>
               </div>
+              <button type="button" className="btn btn-ghost" onClick={handleDeleteProject}>
+                Delete project
+              </button>
             </div>
             <p className="muted">Targets monitored in this project.</p>
 
@@ -616,6 +828,13 @@ export default function App() {
                             onClick={() => handleOpenTarget(item)}
                           >
                             Open
+                          </button>{' '}
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => handleDeleteTarget(item)}
+                          >
+                            Delete
                           </button>
                         </td>
                       </tr>
@@ -767,8 +986,10 @@ export default function App() {
             <section className="panel">
               <h2>Plan</h2>
               <p>
-                Current plan: <strong>{project.plan}</strong> · target limit:{' '}
-                {TARGET_LIMITS[project.plan] ?? 1}
+                Current plan: <strong>{project.plan}</strong>
+                {usage
+                  ? ` · targets ${usage.targets.used}/${usage.targets.limit} · scans (24h) ${usage.scans24h.used}/${usage.scans24h.limit}`
+                  : ` · target limit: ${TARGET_LIMITS[project.plan] ?? 1}`}
               </p>
               <div className="row">
                 {project.plan === 'free' && (
@@ -928,6 +1149,7 @@ interface TargetViewProps {
   onPullRequest: () => void;
   onApplyWordPress: () => void;
   onApplyShopify: () => void;
+  onDeleteTarget: () => void;
 }
 
 function TargetView(props: TargetViewProps) {
@@ -985,6 +1207,14 @@ function TargetView(props: TargetViewProps) {
             disabled={props.loading}
           >
             Apply to Shopify
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={props.onDeleteTarget}
+            disabled={props.loading}
+          >
+            Delete target
           </button>
         </div>
       </div>

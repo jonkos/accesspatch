@@ -107,6 +107,8 @@ const passwordSchema = z.object({
   newPassword: z.string().min(8),
 });
 
+const profileSchema = z.object({ name: z.string().min(1).nullable().optional() });
+
 const memberRoleSchema = z.enum(['owner', 'editor', 'viewer']);
 const memberAddSchema = z.object({
   email: z.string().email(),
@@ -235,16 +237,16 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     }
 
     if (provided) {
-      const session = await repo.getSessionByTokenHash(
-        hashToken(provided),
-        new Date().toISOString(),
-      );
+      const tokenHash = hashToken(provided);
+      const session = await repo.getSessionByTokenHash(tokenHash, new Date().toISOString());
       if (session) {
         request.auth = {
           kind: 'user',
           userId: session.user.id,
           email: session.user.email,
           name: session.user.name,
+          sessionId: session.session.id,
+          tokenHash,
         };
         return;
       }
@@ -341,6 +343,53 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     return { kind: 'user', user: { id: auth.userId, email: auth.email, name: auth.name } };
   });
 
+  app.patch<{ Body: unknown }>('/api/auth/me', async (request, reply) => {
+    if (request.auth?.kind !== 'user') {
+      return reply.code(400).send({ error: 'Only user sessions can update the profile' });
+    }
+    const parsed = profileSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    const user = await repo.updateUserProfile(request.auth.userId, { name: parsed.data.name });
+    if (!user) return reply.code(404).send({ error: 'User not found' });
+    return { user };
+  });
+
+  app.get('/api/auth/sessions', async (request, reply) => {
+    if (request.auth?.kind !== 'user') {
+      return reply.code(400).send({ error: 'Only user sessions can list sessions' });
+    }
+    const sessions = await repo.listSessionsForUser(
+      request.auth.userId,
+      new Date().toISOString(),
+    );
+    return sessions.map((session) => ({
+      id: session.id,
+      createdAt: session.createdAt,
+      expiresAt: session.expiresAt,
+      current: session.id === (request.auth as { sessionId: string }).sessionId,
+    }));
+  });
+
+  app.delete('/api/auth/sessions', async (request, reply) => {
+    if (request.auth?.kind !== 'user') {
+      return reply.code(400).send({ error: 'Only user sessions can revoke sessions' });
+    }
+    const revoked = await repo.deleteOtherSessions(
+      request.auth.userId,
+      request.auth.tokenHash,
+    );
+    return { revoked };
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/auth/sessions/:id', async (request, reply) => {
+    if (request.auth?.kind !== 'user') {
+      return reply.code(400).send({ error: 'Only user sessions can revoke sessions' });
+    }
+    const removed = await repo.deleteSessionById(request.auth.userId, request.params.id);
+    if (!removed) return reply.code(404).send({ error: 'Session not found' });
+    return reply.code(204).send();
+  });
+
   app.post<{ Body: unknown }>('/api/auth/password', async (request, reply) => {
     if (request.auth?.kind !== 'user') {
       return reply.code(400).send({ error: 'Only user sessions can change the password' });
@@ -352,7 +401,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       return reply.code(401).send({ error: 'Current password is incorrect' });
     }
     await repo.updateUserPassword(record.id, hashPassword(parsed.data.newPassword));
-    return { ok: true };
+    const revoked = await repo.deleteOtherSessions(record.id, request.auth.tokenHash);
+    return { ok: true, revoked };
   });
 
   // Projects
@@ -474,6 +524,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       return reply.code(204).send();
     },
   );
+
+  app.get<{ Params: { id: string } }>('/api/projects/:id/usage', async (request, reply) => {
+    const project = await repo.getProject(request.params.id);
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const denied = await checkAccess(request, reply, project.id, 'read');
+    if (denied) return;
+    const targets = await repo.listTargets(project.id);
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const scans24h = await repo.countScansForProjectSince(project.id, since);
+    return {
+      plan: project.plan,
+      targets: { used: targets.length, limit: targetLimit(project.plan) },
+      scans24h: { used: scans24h, limit: scanLimit(project.plan) },
+    };
+  });
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/targets', async (request, reply) => {
     const project = await repo.getProject(request.params.id);

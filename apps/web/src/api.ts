@@ -5,7 +5,9 @@ import type {
   ProjectMember,
   ReportRecord,
   Scan,
+  SessionInfo,
   Target,
+  Usage,
 } from './types';
 
 const TOKEN_KEY = 'accesspatch_token';
@@ -65,6 +67,25 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ email, password }) },
     ),
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  getMe: () =>
+    request<{ kind: string; user?: { id: string; email: string; name: string | null } }>(
+      '/api/auth/me',
+    ),
+  updateProfile: (name: string | null) =>
+    request<{ user: { id: string; email: string; name: string | null } }>('/api/auth/me', {
+      method: 'PATCH',
+      body: JSON.stringify({ name }),
+    }),
+  listSessions: () => request<SessionInfo[]>('/api/auth/sessions'),
+  revokeSession: (id: string) =>
+    request<void>(`/api/auth/sessions/${id}`, { method: 'DELETE' }),
+  revokeOtherSessions: () =>
+    request<{ revoked: number }>('/api/auth/sessions', { method: 'DELETE' }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    request<{ ok: boolean; revoked: number }>('/api/auth/password', {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
   listProjects: () => request<Project[]>('/api/projects'),
   createProject: (name: string) =>
     request<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ name }) }),
@@ -73,6 +94,8 @@ export const api = {
     id: string,
     patch: { name?: string; brandName?: string | null; brandColor?: string | null },
   ) => request<Project>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  getUsage: (projectId: string) =>
+    request<Usage>(`/api/projects/${projectId}/usage`),
   createCheckout: (projectId: string, plan: 'pro' | 'agency') =>
     request<{ url: string }>(`/api/projects/${projectId}/checkout`, {
       method: 'POST',

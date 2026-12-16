@@ -5,7 +5,14 @@ export type AuthContext =
   | { kind: 'open' }
   | { kind: 'admin' }
   | { kind: 'anonymous' }
-  | { kind: 'user'; userId: string; email: string; name: string | null };
+  | {
+      kind: 'user';
+      userId: string;
+      email: string;
+      name: string | null;
+      sessionId: string;
+      tokenHash: string;
+    };
 
 declare module 'fastify' {
   interface FastifyRequest {

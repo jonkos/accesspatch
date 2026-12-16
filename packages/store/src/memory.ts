@@ -384,6 +384,53 @@ export class InMemoryRepository implements Repository {
     return true;
   }
 
+  async updateUserProfile(
+    userId: string,
+    patch: { name?: string | null },
+  ): Promise<User | null> {
+    const record = this.users.get(userId);
+    if (!record) return null;
+    if (patch.name !== undefined) record.name = patch.name;
+    return toPublicUser(record);
+  }
+
+  async listSessionsForUser(userId: string, nowIso: string): Promise<SessionRecord[]> {
+    const nowTime = new Date(nowIso).getTime();
+    return [...this.sessions.values()]
+      .filter(
+        (session) =>
+          session.userId === userId && new Date(session.expiresAt).getTime() > nowTime,
+      )
+      .map((session) => ({
+        id: session.id,
+        userId: session.userId,
+        expiresAt: session.expiresAt,
+        createdAt: session.createdAt,
+      }))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async deleteSessionById(userId: string, sessionId: string): Promise<boolean> {
+    for (const [tokenHash, session] of this.sessions.entries()) {
+      if (session.id === sessionId && session.userId === userId) {
+        this.sessions.delete(tokenHash);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  async deleteOtherSessions(userId: string, keepTokenHash: string): Promise<number> {
+    let removed = 0;
+    for (const [tokenHash, session] of [...this.sessions.entries()]) {
+      if (session.userId === userId && tokenHash !== keepTokenHash) {
+        this.sessions.delete(tokenHash);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
   async createSession(input: {
     userId: string;
     tokenHash: string;

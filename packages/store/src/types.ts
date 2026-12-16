@@ -199,6 +199,7 @@ export interface Repository {
   getUser(id: string): Promise<User | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;
   updateUserPassword(userId: string, passwordHash: string): Promise<boolean>;
+  updateUserProfile(userId: string, patch: { name?: string | null }): Promise<User | null>;
   createSession(input: {
     userId: string;
     tokenHash: string;
@@ -208,7 +209,10 @@ export interface Repository {
     tokenHash: string,
     now: string,
   ): Promise<{ session: SessionRecord; user: User } | null>;
+  listSessionsForUser(userId: string, now: string): Promise<SessionRecord[]>;
   deleteSession(tokenHash: string): Promise<boolean>;
+  deleteSessionById(userId: string, sessionId: string): Promise<boolean>;
+  deleteOtherSessions(userId: string, keepTokenHash: string): Promise<number>;
 
   // Project members
   addProjectMember(projectId: string, userId: string, role: ProjectRole): Promise<ProjectMember>;

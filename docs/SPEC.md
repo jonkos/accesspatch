@@ -166,6 +166,8 @@ Later add-ons: human audit / VPAT pack.
   favicon (done)
 - **v1.5** — auth rate limiting, password change, dashboard members UI,
   registration e2e test, site/dashboard redesign (done)
+- **v1.6** — profile update, session listing/revocation, usage endpoint and
+  dashboard usage display, delete project/target actions (done)
 
 ## 11. Non-goals
 

@@ -54,9 +54,12 @@ AccessPatch does the fixing in your repository:
 - **Agency white-label**: per-project brand name and color on reports, plus
   public share links (`GET /share/reports/:token`)
 - **User accounts and access control**: email/password accounts with sessions,
-  password change, per-project membership and `owner` / `editor` / `viewer`
-  roles managed from the dashboard, plus rate limiting on auth endpoints (the
-  `ACCESS_PATCH_TOKEN` remains an admin token for automation)
+  profile name, password change, session listing/revocation, per-project
+  membership and `owner` / `editor` / `viewer` roles managed from the dashboard,
+  plus rate limiting on auth endpoints (the `ACCESS_PATCH_TOKEN` remains an
+  admin token for automation)
+- **Usage visibility**: `GET /api/projects/:id/usage` and the dashboard plan
+  panel show targets and 24h scans against plan limits
 - **GitHub pull-request fixes**: token or GitHub App authentication, push
   webhooks, and an **Open pull request** button in the dashboard
 - **WordPress integration** (`packages/wordpress`) and **Shopify integration**
@@ -197,6 +200,8 @@ docs/GITHUB_APP.md GitHub App setup
   UI, logo and favicon (done)
 - **v1.5** — auth rate limiting, password change, members management UI in the
   dashboard, registration e2e test (done)
+- **v1.6** — profile update, session management, usage endpoint and dashboard
+  display, delete project/target actions (done)
 
 ## License
 

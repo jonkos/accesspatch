@@ -127,6 +127,20 @@ const langIssue: Issue = {
     expect((await repo.updateProjectMember(project.id, user.id, 'viewer'))?.role).toBe('viewer');
     expect((await repo.listProjectMembers(project.id)).map((m) => m.role)).toEqual(['viewer']);
     expect(await repo.removeProjectMember(project.id, user.id)).toBe(true);
-    expect(await repo.deleteSession('pgth')).toBe(true);
+
+    const secondSession = await repo.createSession({
+      userId: user.id,
+      tokenHash: 'pgth2',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(
+      (
+        await repo.listSessionsForUser(user.id, '2026-01-01T00:00:00.000Z')
+      ).map((item) => item.id),
+    ).toEqual(expect.arrayContaining([session.id, secondSession.id]));
+    expect(await repo.deleteOtherSessions(user.id, 'pgth')).toBe(1);
+    expect(await repo.deleteSessionById(user.id, session.id)).toBe(true);
+    expect(await repo.deleteSession('pgth')).toBe(false);
+    expect((await repo.updateUserProfile(user.id, { name: 'PG New' }))?.name).toBe('PG New');
   });
 });
