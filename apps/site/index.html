@@ -6,7 +6,7 @@
     <title>AccessPatch — Accessibility fixes that live in your code</title>
     <meta
       name="description"
-      content="Open-source accessibility remediation. AccessPatch finds WCAG 2.2 AA issues, opens pull requests that fix them in your source code, monitors for regressions and produces dated compliance evidence for EAA and ADA."
+      content="AccessPatch scans a site for WCAG 2.2 AA issues, opens pull requests that fix them in your source code, tracks regressions and keeps dated EAA and ADA evidence."
     />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -24,7 +24,7 @@
     <header class="nav">
       <div class="container nav-inner">
         <a class="brand" href="#top" aria-label="AccessPatch home">
-          <img class="brand-logo" src="./logo.svg" alt="" width="56" height="56" />
+          <img class="brand-logo" src="./logo.svg" alt="" width="96" height="96" />
         </a>
         <nav aria-label="Primary">
           <ul class="nav-links">
@@ -47,9 +47,9 @@
             <p class="eyebrow">Open source &middot; AGPL-3.0</p>
             <h1>Accessibility fixes that live in your code, <span class="hl">not a script.</span></h1>
             <p class="lead">
-              AccessPatch finds WCAG 2.2 AA issues, opens pull requests that fix them in your
-              source, keeps monitoring for regressions, and produces dated compliance evidence
-              for EAA and ADA.
+              AccessPatch scans a site for WCAG 2.2 AA issues, opens pull requests that fix them
+              in your source, and keeps a dated record for EAA and ADA. Reviewable diffs, not a
+              widget.
             </p>
             <div class="cta">
               <a class="btn btn-primary" href="https://github.com/jonkos/accesspatch">
@@ -58,7 +58,7 @@
               <a class="btn btn-ghost" href="#how">How it works</a>
             </div>
             <p class="hero-note">
-              Self-host for free. Hosted plans for teams that would rather not run it.
+              Self-host it for free. Hosted plans are for teams that would rather not run it.
             </p>
           </div>
 
@@ -82,45 +82,43 @@
             <p class="section-index">01</p>
             <h2>Why AccessPatch?</h2>
           </div>
-          <p class="section-lead">
-            Website owners have two common options, and both leave the real problem in place.
-          </p>
+          <p class="section-lead">There are two usual options. Neither of them fixes the page.</p>
 
           <ol class="index">
             <li>
               <p class="index-num">01</p>
               <h3>Overlay widgets</h3>
               <p>
-                Injects a script at page load. It does not change your source, and it does
-                not hold up against legal scrutiny.
+                A script that adjusts the page after load. The source stays untouched, and
+                regulators have taken notice.
               </p>
               <ul class="ticks cross">
-                <li>Fixes vanish when you cancel</li>
-                <li>Source stays inaccessible</li>
+                <li>Fixes disappear when you stop paying</li>
+                <li>Markup stays inaccessible</li>
               </ul>
             </li>
             <li>
               <p class="index-num">02</p>
               <h3>Scanners</h3>
               <p>
-                Tell you what is wrong, then leave every fix to a developer. The backlog
-                keeps growing.
+                They point at problems, then hand the list to a developer. The backlog only
+                grows.
               </p>
               <ul class="ticks cross">
-                <li>Reports without remediation</li>
-                <li>Developers still do the work</li>
+                <li>Reports without repairs</li>
+                <li>Fixes still need a human</li>
               </ul>
             </li>
             <li class="index-strong">
               <p class="index-num">03</p>
               <h3>AccessPatch</h3>
               <p>
-                Fixes the source file in a reviewable pull request. The fix belongs to your
-                repository, not to a vendor script.
+                The fix goes into the source as a pull request. It belongs to your repository,
+                not to a vendor script.
               </p>
               <ul class="ticks">
-                <li>Fixes survive cancellation</li>
-                <li>Human review, never auto-merge</li>
+                <li>Fixes stay after cancellation</li>
+                <li>A human reviews every diff</li>
               </ul>
             </li>
           </ol>
@@ -131,73 +129,64 @@
         <div class="container">
           <div class="section-head">
             <p class="section-index">02</p>
-            <h2>What you get</h2>
+            <h2>What it does</h2>
           </div>
 
           <ol class="features">
             <li>
               <h3>Source-code fixes</h3>
               <p>
-                Rule-based fixers patch missing image alt text, iframe titles, form labels,
-                table header scope and skip links. Changes land as a reviewable pull
-                request or through the WordPress REST API.
+                Fixers rewrite missing image alt text, iframe titles, form labels, table header
+                scope and skip links. Output is a pull request, or a direct update through the
+                WordPress and Shopify REST APIs.
               </p>
             </li>
             <li>
-              <h3>Playwright + axe-core scanner</h3>
+              <h3>Browser scanner</h3>
               <p>
-                Renders pages in a real browser and runs the industry-standard axe-core
-                engine, mapped to WCAG 2.2 AA.
+                Renders the page in headless Chromium and runs axe-core. Every violation is
+                mapped to WCAG 2.2 AA.
               </p>
             </li>
             <li>
               <h3>Self-host or hosted</h3>
+              <p>Run the whole stack on your own hardware under AGPL-3.0, or pick a hosted plan.</p>
+            </li>
+            <li>
+              <h3>Monitoring</h3>
               <p>
-                Run it on your own infrastructure under AGPL-3.0, or use a hosted plan for
-                backups, SSO and support.
+                Scheduled scans compare each run to the last. New, fixed and regressed issues
+                are tracked over time.
               </p>
             </li>
             <li>
-              <h3>Continuous monitoring</h3>
+              <h3>Reports</h3>
               <p>
-                Scheduled scans catch regressions after a deploy, with a history of new,
-                fixed and regressed issues.
-              </p>
-            </li>
-            <li>
-              <h3>Compliance evidence</h3>
-              <p>
-                Dated, per-page reports mapped to WCAG 2.2 AA and EAA / EN 301 549,
-                exportable as HTML or PDF and shareable with clients.
+                Dated HTML and PDF reports mapped to WCAG 2.2 AA and EAA / EN 301 549, with
+                public share links.
               </p>
             </li>
             <li>
               <h3>Integrations</h3>
-              <p>
-                Open pull requests on GitHub, or fix pages straight in WordPress and Shopify
-                through their REST APIs with your own credentials.
-              </p>
+              <p>GitHub pull requests, plus WordPress and Shopify page fixes via their REST APIs.</p>
             </li>
             <li>
               <h3>Plans and billing</h3>
               <p>
-                Stripe Checkout subscriptions with per-plan target limits &mdash; free, pro
-                and agency &mdash; updated automatically by verified webhooks.
+                Stripe Checkout and Billing Portal, limits on targets and daily scans,
+                webhook-driven upgrades.
               </p>
             </li>
             <li>
-              <h3>Team accounts</h3>
+              <h3>Accounts and roles</h3>
               <p>
-                Email and password accounts with sessions, plus per-project roles &mdash;
-                owner, editor, viewer &mdash; and membership management.
+                Email and password accounts, session management, and owner / editor / viewer
+                roles per project.
               </p>
             </li>
             <li>
               <h3>Open source</h3>
-              <p>
-                The core rule engine and CLI are AGPL-3.0. Read the code, run it locally,
-                send a pull request.
-              </p>
+              <p>Everything core is AGPL-3.0. Read it, run it locally, send a PR.</p>
             </li>
           </ol>
         </div>
@@ -214,22 +203,22 @@
             <li>
               <p class="step-num">01</p>
               <h3>Scan</h3>
-              <p>Point AccessPatch at a URL or local HTML. It renders the page and runs the rules.</p>
+              <p>Point it at a URL or local HTML. Chromium renders the page and axe-core runs.</p>
             </li>
             <li>
               <p class="step-num">02</p>
               <h3>Fix</h3>
-              <p>Fixable issues get a patch. The CLI writes it locally; the GitHub Action opens a pull request.</p>
+              <p>Fixable issues become a patch. The CLI writes it locally; the GitHub Action opens a pull request.</p>
             </li>
             <li>
               <p class="step-num">03</p>
               <h3>Review</h3>
-              <p>A developer checks the diff and merges. Nothing is ever auto-merged.</p>
+              <p>A developer reads the diff and merges. Nothing is auto-merged.</p>
             </li>
             <li>
               <p class="step-num">04</p>
               <h3>Verify</h3>
-              <p>The next scan confirms the fix and keeps watching for regressions.</p>
+              <p>The next scan confirms the fix and watches for regressions.</p>
             </li>
           </ol>
         </div>
@@ -242,8 +231,7 @@
             <h2>Pricing</h2>
           </div>
           <p class="section-lead">
-            The open-source version is free forever. Hosted plans add convenience, monitoring
-            and support.
+            Self-host for free. Paid plans are for teams that would rather not run it.
           </p>
 
           <div class="pricing-grid">
@@ -252,9 +240,9 @@
               <p class="price">$0</p>
               <p class="price-note">Self-hosted, AGPL-3.0</p>
               <ul class="plan-list">
-                <li>Full app: scanner, API, dashboard</li>
+                <li>Scanner, API and dashboard</li>
                 <li>Unlimited scans</li>
-                <li>Docker Compose self-host</li>
+                <li>Docker Compose</li>
               </ul>
             </article>
             <article class="plan">
@@ -263,27 +251,27 @@
               <p class="price-note">1 target, manual scans</p>
               <ul class="plan-list">
                 <li>Hosted dashboard</li>
-                <li>5 scans per day</li>
-                <li>Compliance report</li>
+                <li>5 scans a day</li>
+                <li>HTML and PDF reports</li>
               </ul>
             </article>
             <article class="plan featured">
               <h3>Pro</h3>
               <p class="price">$49<span>/mo</span></p>
-              <p class="price-note">10 targets, 100 scans/day</p>
+              <p class="price-note">10 targets &middot; 100 scans/day</p>
               <ul class="plan-list">
-                <li>Auto-PR and CMS fixes</li>
+                <li>Pull request and CMS fixes</li>
                 <li>Daily scheduled scans</li>
-                <li>Compliance evidence</li>
+                <li>Compliance reports</li>
               </ul>
             </article>
             <article class="plan">
               <h3>Agency</h3>
               <p class="price">$199<span>/mo</span></p>
-              <p class="price-note">100 targets, 1000 scans/day</p>
+              <p class="price-note">100 targets &middot; 1000 scans/day</p>
               <ul class="plan-list">
                 <li>White-label reports</li>
-                <li>Client portal</li>
+                <li>Client share links</li>
                 <li>Priority support</li>
               </ul>
             </article>
@@ -299,14 +287,23 @@
               <p class="section-index">05</p>
               <h2>Status</h2>
             </div>
-            <p class="status-text">
-              The full application works today: rule engine, CLI, Playwright + axe-core scanner,
-              source-code fixers, Fastify API, React dashboard, continuous monitoring, GitHub
-              pull-request fixes (token or GitHub App), WordPress and Shopify integrations,
-              Stripe plans, usage limits and Billing Portal, team accounts with project
-              roles, dated compliance reports (HTML and PDF) and white-label share links.
-              Self-host everything with Docker Compose.
-            </p>
+            <dl class="facts">
+              <div>
+                <dt>Shipped</dt>
+                <dd>
+                  Scanner, fixers, API, dashboard, monitoring, GitHub / WordPress / Shopify
+                  fixes, PDF reports, accounts and roles, Stripe billing.
+                </dd>
+              </div>
+              <div>
+                <dt>Next</dt>
+                <dd>Password reset by email, more fixers, more CMS integrations.</dd>
+              </div>
+              <div>
+                <dt>Version</dt>
+                <dd>v1.6</dd>
+              </div>
+            </dl>
           </div>
           <div class="cta cta-stack">
             <a class="btn btn-primary" href="https://github.com/jonkos/accesspatch">

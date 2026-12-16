@@ -51,6 +51,11 @@ p {
   margin: 0 0 1em;
 }
 
+::selection {
+  background: var(--ink);
+  color: #fff;
+}
+
 a:focus-visible,
 button:focus-visible,
 .btn:focus-visible {
@@ -74,35 +79,38 @@ button:focus-visible,
   top: 12px;
 }
 
-/* Header */
+/* Header — the logo hangs below the header rule. */
 .nav {
-  position: sticky;
-  top: 0;
+  position: relative;
   z-index: 20;
-  background: rgba(254, 254, 254, 0.94);
-  backdrop-filter: blur(8px);
+  background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
 
 .nav-inner {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 20px;
-  min-height: 78px;
+  height: 62px;
 }
 
 .brand {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 0;
+  position: relative;
+  z-index: 2;
+  display: block;
+  margin-top: 6px;
   line-height: 0;
 }
 
 .brand-logo {
-  width: 56px;
-  height: 56px;
+  width: 96px;
+  height: 96px;
   display: block;
+}
+
+.nav-inner > nav {
+  align-self: center;
 }
 
 .nav-links {
@@ -275,6 +283,15 @@ button:focus-visible,
   align-items: baseline;
   gap: 14px;
   margin-bottom: 12px;
+}
+
+.section-head::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  align-self: center;
+  margin-left: 6px;
+  background: var(--line);
 }
 
 .section-index {
@@ -532,9 +549,32 @@ button:focus-visible,
   align-items: start;
 }
 
-.status-text {
-  max-width: 68ch;
+.facts {
   margin: 0;
+  border-top: 1px solid var(--ink);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.facts dt {
+  padding-top: 3px;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--blue-deep);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 0.95rem;
   color: var(--ink-soft);
 }
 
@@ -621,14 +661,20 @@ button:focus-visible,
 
   .nav-inner {
     flex-wrap: wrap;
-    min-height: 0;
-    padding: 10px 0;
-    row-gap: 6px;
+    align-items: center;
+    height: auto;
+    min-height: 54px;
+    padding-block: 6px;
+    row-gap: 4px;
+  }
+
+  .brand {
+    margin-top: 0;
   }
 
   .brand-logo {
-    width: 46px;
-    height: 46px;
+    width: 64px;
+    height: 64px;
   }
 
   .nav-links {
