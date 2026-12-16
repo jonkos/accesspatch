@@ -1,0 +1,16 @@
+import type { Rule } from '../types.js';
+import { htmlHasLang } from './html-lang.js';
+import { documentTitle } from './document-title.js';
+import { imageAlt } from './image-alt.js';
+import { linkName } from './link-name.js';
+import { buttonName } from './button-name.js';
+import { formLabel } from './form-label.js';
+
+export const rules: Rule[] = [
+  htmlHasLang,
+  documentTitle,
+  imageAlt,
+  linkName,
+  buttonName,
+  formLabel,
+];

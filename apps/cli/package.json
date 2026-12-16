@@ -1,0 +1,19 @@
+{
+  "name": "@accesspatch/cli",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "accesspatch": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@accesspatch/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2"
+  }
+}
