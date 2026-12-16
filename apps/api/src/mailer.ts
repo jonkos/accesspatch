@@ -152,6 +152,66 @@ export function projectInviteEmail(input: {
   return { to: input.to, subject, text, html };
 }
 
+export interface DigestTargetLine {
+  targetName: string;
+  targetUrl: string;
+  openIssues: number;
+  newIssues: number;
+  fixedIssues: number;
+  regressedIssues: number;
+}
+
+export interface DigestEmailInput {
+  to: string;
+  projectName: string;
+  frequency: string;
+  since: string;
+  targets: DigestTargetLine[];
+  totalOpen: number;
+  totalNew: number;
+  totalFixed: number;
+  totalRegressed: number;
+  dashboardUrl: string;
+}
+
+export function digestEmail(input: DigestEmailInput): MailMessage {
+  const subject = `AccessPatch ${input.frequency} digest — ${input.projectName}`;
+  const lines = [
+    `AccessPatch ${input.frequency} digest for ${input.projectName}`,
+    `Window since ${input.since}`,
+    '',
+    `Totals: ${input.totalNew} new, ${input.totalFixed} fixed, ${input.totalRegressed} regressed, ${input.totalOpen} open`,
+    '',
+    ...(input.targets.length === 0
+      ? ['No targets in this project yet.']
+      : input.targets.flatMap((target) => [
+          `${target.targetName} (${target.targetUrl})`,
+          `  open: ${target.openIssues}, new: ${target.newIssues}, fixed: ${target.fixedIssues}, regressed: ${target.regressedIssues}`,
+          '',
+        ])),
+    `Open the dashboard: ${input.dashboardUrl}`,
+  ];
+  const htmlRows =
+    input.targets.length === 0
+      ? '<p>No targets in this project yet.</p>'
+      : `<table cellpadding="6" cellspacing="0" border="1">
+          <thead><tr><th>Target</th><th>Open</th><th>New</th><th>Fixed</th><th>Regressed</th></tr></thead>
+          <tbody>${input.targets
+            .map(
+              (target) =>
+                `<tr><td>${escapeHtml(target.targetName)}<br><small>${escapeHtml(target.targetUrl)}</small></td><td>${target.openIssues}</td><td>${target.newIssues}</td><td>${target.fixedIssues}</td><td>${target.regressedIssues}</td></tr>`,
+            )
+            .join('')}</tbody>
+        </table>`;
+  const html = [
+    `<p>AccessPatch ${escapeHtml(input.frequency)} digest for <strong>${escapeHtml(input.projectName)}</strong>.</p>`,
+    `<p>Window since ${escapeHtml(input.since)}. Totals: <strong>${input.totalNew}</strong> new, <strong>${input.totalFixed}</strong> fixed, <strong>${input.totalRegressed}</strong> regressed, <strong>${input.totalOpen}</strong> open.</p>`,
+    htmlRows,
+    `<p><a href="${escapeHtml(input.dashboardUrl)}">Open the dashboard</a></p>`,
+  ].join('\n');
+  return { to: input.to, subject, text: lines.join('\n'), html };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')

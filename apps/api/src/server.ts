@@ -6,6 +6,7 @@ import { createShopifyClient } from '@accesspatch/shopify';
 import { createStripeBillingClient } from '@accesspatch/billing';
 import { buildApp } from './app.js';
 import { createMailerFromEnv } from './mailer.js';
+import { DigestScheduler } from './digest.js';
 import { Scheduler } from './scheduler.js';
 
 async function main(): Promise<void> {
@@ -67,6 +68,8 @@ async function main(): Promise<void> {
       })
     : undefined;
 
+  const mailer = createMailerFromEnv();
+  const publicUrl = process.env.PUBLIC_URL;
   const app = await buildApp({
     repo,
     token: process.env.ACCESS_PATCH_TOKEN,
@@ -79,21 +82,28 @@ async function main(): Promise<void> {
     wordpressClient,
     shopifyClient,
     billingClient,
-    publicUrl: process.env.PUBLIC_URL,
+    publicUrl,
     allowRegistration: process.env.ACCESS_PATCH_REGISTRATION !== '0',
-    mailer: createMailerFromEnv(),
+    mailer,
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;
+  let digestTimer: NodeJS.Timeout | undefined;
   if (process.env.ACCESS_PATCH_SCHEDULER !== '0') {
+    const intervalMs = Number(process.env.ACCESS_PATCH_SCHEDULER_INTERVAL_MS ?? 60000);
     const scheduler = new Scheduler({ repo, render });
-    schedulerTimer = scheduler.start(Number(process.env.ACCESS_PATCH_SCHEDULER_INTERVAL_MS ?? 60000));
+    schedulerTimer = scheduler.start(intervalMs);
+    const digestScheduler = new DigestScheduler({ repo, mailer, publicUrl });
+    digestTimer = digestScheduler.start(
+      Number(process.env.ACCESS_PATCH_DIGEST_INTERVAL_MS ?? intervalMs),
+    );
   }
 
   await app.listen({ port, host });
 
   const shutdown = async (): Promise<void> => {
     if (schedulerTimer) clearInterval(schedulerTimer);
+    if (digestTimer) clearInterval(digestTimer);
     await app.close();
     await pool?.end();
     process.exit(0);

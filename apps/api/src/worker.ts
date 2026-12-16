@@ -1,4 +1,6 @@
 import { createPool, createRepository, runMigrations } from '@accesspatch/store';
+import { createMailerFromEnv } from './mailer.js';
+import { DigestScheduler } from './digest.js';
 import { Scheduler } from './scheduler.js';
 
 async function main(): Promise<void> {
@@ -10,13 +12,23 @@ async function main(): Promise<void> {
 
   const repo = createRepository(pool ? { pool } : {});
   const scheduler = new Scheduler({ repo, render });
+  const mailer = createMailerFromEnv();
+  const digestScheduler = new DigestScheduler({
+    repo,
+    mailer,
+    publicUrl: process.env.PUBLIC_URL,
+  });
   const intervalMs = Number(process.env.ACCESS_PATCH_SCHEDULER_INTERVAL_MS ?? 60000);
   const timer = scheduler.start(intervalMs);
+  const digestTimer = digestScheduler.start(
+    Number(process.env.ACCESS_PATCH_DIGEST_INTERVAL_MS ?? intervalMs),
+  );
 
   console.log(`AccessPatch worker started (interval ${intervalMs}ms)`);
 
   const shutdown = async (): Promise<void> => {
     clearInterval(timer);
+    clearInterval(digestTimer);
     await pool?.end();
     process.exit(0);
   };

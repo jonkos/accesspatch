@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   createConsoleMailer,
   createResendMailer,
+  digestEmail,
   passwordResetEmail,
   projectInviteEmail,
 } from '../src/mailer.js';
@@ -84,6 +85,35 @@ describe('Mailer', () => {
     expect(message.text).toContain('7 days');
     expect(message.text).toContain('https://app.example.com/?invite=abc123');
     expect(message.html).toContain('Northwind Store');
+  });
+
+  it('builds a digest email with per-target totals', () => {
+    const message = digestEmail({
+      to: 'owner@example.com',
+      projectName: 'Northwind Store',
+      frequency: 'daily',
+      since: '2026-01-01T00:00:00.000Z',
+      targets: [
+        {
+          targetName: 'Storefront',
+          targetUrl: 'https://shop.example.com',
+          openIssues: 3,
+          newIssues: 2,
+          fixedIssues: 1,
+          regressedIssues: 1,
+        },
+      ],
+      totalOpen: 3,
+      totalNew: 2,
+      totalFixed: 1,
+      totalRegressed: 1,
+      dashboardUrl: 'https://app.example.com/',
+    });
+    expect(message.to).toBe('owner@example.com');
+    expect(message.subject).toContain('Northwind Store');
+    expect(message.text).toContain('2 new, 1 fixed, 1 regressed, 3 open');
+    expect(message.text).toContain('Storefront (https://shop.example.com)');
+    expect(message.html).toContain('Storefront');
   });
 
   it('logs messages with the console mailer', async () => {

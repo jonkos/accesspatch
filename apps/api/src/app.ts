@@ -34,6 +34,7 @@ import {
 } from '@accesspatch/billing';
 import { runScan } from './runner.js';
 import { renderReportPdf } from './pdf.js';
+import { sendProjectDigest } from './digest.js';
 import {
   INVITE_TTL_MS,
   PASSWORD_RESET_TTL_MS,
@@ -82,6 +83,7 @@ const projectPatchSchema = z.object({
   name: z.string().min(1).optional(),
   brandName: z.string().min(1).nullable().optional(),
   brandColor: z.string().min(1).nullable().optional(),
+  digestFrequency: z.enum(['off', 'daily', 'weekly']).optional(),
 });
 
 const checkoutSchema = z.object({ plan: z.enum(['pro', 'agency']) });
@@ -582,6 +584,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           fields: Object.keys(parsed.data),
           brandName: project.brandName,
           brandColor: project.brandColor,
+          digestFrequency: project.digestFrequency,
         });
       }
       return project;
@@ -837,6 +840,31 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       return repo.listAuditEvents(project.id, { limit, offset });
     },
   );
+
+  app.post<{ Params: { id: string } }>('/api/projects/:id/digest', async (request, reply) => {
+    const project = await repo.getProject(request.params.id);
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const denied = await checkAccess(request, reply, project.id, 'admin');
+    if (denied) return;
+    const result = await sendProjectDigest({
+      repo,
+      mailer,
+      project,
+      force: true,
+      publicUrl: options.publicUrl,
+    });
+    await recordAudit(request, project.id, 'digest.sent', 'project', project.id, {
+      frequency: project.digestFrequency,
+      recipients: result.sent,
+      failed: result.failed,
+      newIssues: result.summary.totalNew,
+      fixedIssues: result.summary.totalFixed,
+      regressedIssues: result.summary.totalRegressed,
+      openIssues: result.summary.totalOpen,
+      manual: true,
+    });
+    return { sent: result.sent, failed: result.failed, summary: result.summary };
+  });
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/targets', async (request, reply) => {
     const project = await repo.getProject(request.params.id);

@@ -72,6 +72,14 @@ services:
       DATABASE_URL: postgresql://accesspatch:accesspatch@db:5432/accesspatch
       ACCESS_PATCH_RENDER: ${ACCESS_PATCH_RENDER:-0}
       ACCESS_PATCH_SCHEDULER_INTERVAL_MS: ${ACCESS_PATCH_SCHEDULER_INTERVAL_MS:-60000}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      MAIL_FROM: ${MAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-}
+      SMTP_SECURE: ${SMTP_SECURE:-}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
     depends_on:
       db:
         condition: service_healthy
