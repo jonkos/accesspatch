@@ -23,7 +23,7 @@ docker compose up -d --build
 The dashboard is on `http://<host>:8080`. Put a TLS-terminating reverse proxy
 (Caddy, nginx, Traefik, a cloud load balancer) in front of it and set
 `PUBLIC_URL` to the public HTTPS origin — it is used for Stripe checkout
-success/cancel URLs.
+success/cancel URLs and password reset links.
 
 Example Caddyfile:
 
@@ -44,6 +44,21 @@ Users sign up in the dashboard or through `POST /api/auth/register` and receive
 a 30-day session token. Users only see projects they are members of; roles are
 `owner`, `editor` and `viewer`. Keep `ACCESS_PATCH_TOKEN` secret — it is an
 admin credential that bypasses project membership.
+
+### Email and password reset
+
+Users can request a password reset from the dashboard; the API emails a
+single-use link that expires after 30 minutes. Configure one delivery provider:
+
+- **Resend (HTTP):** `RESEND_API_KEY` and `MAIL_FROM` (e.g.
+  `AccessPatch <no-reply@your-domain>`).
+- **SMTP:** `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_SECURE=1` for implicit
+  TLS (port 465 defaults to secure), `SMTP_USER`, `SMTP_PASS`, and `MAIL_FROM`.
+
+If neither is configured, the reset email (including its link) is printed to the
+API logs — fine for local development, not for production. `PUBLIC_URL` must be
+the public origin so links point at the dashboard, not at the internal API
+address.
 
 Integrations (all optional):
 

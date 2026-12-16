@@ -168,6 +168,9 @@ Later add-ons: human audit / VPAT pack.
   registration e2e test, site/dashboard redesign (done)
 - **v1.6** — profile update, session listing/revocation, usage endpoint and
   dashboard usage display, delete project/target actions (done)
+- **v1.7** — self-service password reset by email: single-use hashed tokens,
+  Resend/SMTP delivery with a console fallback, dashboard forgot/reset flow
+  (done)
 
 ## 11. Non-goals
 

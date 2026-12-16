@@ -85,3 +85,12 @@ hosted SaaS-ready).
 3. [x] Dashboard: account panel, usage display, delete project/target actions
 4. [x] E2E test extension for account panel and usage display
 5. [x] Docs/site update, final build/tests/CI
+
+## v1.7 — password reset by email
+
+1. [x] Store: password reset token table, create/consume methods + tests
+2. [x] API: forgot/reset endpoints, hashed single-use tokens, expiry, rate
+       limiting, all-session revocation + tests
+3. [x] Mail delivery: Resend and SMTP transports, console fallback, env wiring
+4. [x] Dashboard: forgot-password and reset-password flow + e2e test
+5. [x] Docs/site update, final build/tests/CI

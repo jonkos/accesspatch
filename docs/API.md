@@ -20,7 +20,8 @@ development). Registration can be disabled with `ACCESS_PATCH_REGISTRATION=0`.
 Exempt from credentials:
 
 - `GET /api/health`
-- `POST /api/auth/register`, `POST /api/auth/login`
+- `POST /api/auth/register`, `POST /api/auth/login`,
+  `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`
 - `POST /api/github/webhook` (verified with `X-Hub-Signature-256`)
 - `POST /api/stripe/webhook` (verified with `stripe-signature`)
 - `GET /share/reports/:token` and `GET /share/reports/:token/pdf`
@@ -31,6 +32,8 @@ Exempt from credentials:
 |---|---|---|---|
 | POST | `/api/auth/register` | `{ "email", "password" (8+), "name"? }` | 201 `{ user, token }`, 409 on duplicate |
 | POST | `/api/auth/login` | `{ "email", "password" }` | `{ user, token }`, 401 on bad credentials |
+| POST | `/api/auth/forgot-password` | `{ "email" }` | always 200 `{ ok: true }`; emails a reset link when the account exists |
+| POST | `/api/auth/reset-password` | `{ "token", "newPassword" (8+) }` | single-use token, 30-minute expiry; revokes all sessions; 400 on invalid/expired token |
 | POST | `/api/auth/logout` | — | deletes the current session |
 | GET | `/api/auth/me` | — | `{ kind: "user" \| "admin" \| "open", user? }` |
 | PATCH | `/api/auth/me` | `{ "name": string \| null }` | user session only |
@@ -39,9 +42,11 @@ Exempt from credentials:
 | DELETE | `/api/auth/sessions` | — | revoke all other sessions `{ revoked }` |
 | POST | `/api/auth/password` | `{ "currentPassword", "newPassword" (8+) }` | user session only; 401 on wrong current password; revokes other sessions |
 
-`POST /api/auth/register` and `POST /api/auth/login` are rate limited per IP
-(default 30 attempts per 10 minutes) and answer `429` with a `Retry-After`
-header when the limit is exceeded.
+`POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/forgot-password`
+and `POST /api/auth/reset-password` are rate limited per IP (default 30 attempts
+per 10 minutes) and answer `429` with a `Retry-After` header when the limit is
+exceeded. Reset tokens are stored hashed, expire after 30 minutes and can be
+used once; requesting a new link invalidates the previous one.
 
 ### Project roles
 

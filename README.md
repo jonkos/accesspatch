@@ -54,10 +54,10 @@ AccessPatch does the fixing in your repository:
 - **Agency white-label**: per-project brand name and color on reports, plus
   public share links (`GET /share/reports/:token`)
 - **User accounts and access control**: email/password accounts with sessions,
-  profile name, password change, session listing/revocation, per-project
-  membership and `owner` / `editor` / `viewer` roles managed from the dashboard,
-  plus rate limiting on auth endpoints (the `ACCESS_PATCH_TOKEN` remains an
-  admin token for automation)
+  profile name, password change, self-service password reset by email, session
+  listing/revocation, per-project membership and `owner` / `editor` / `viewer`
+  roles managed from the dashboard, plus rate limiting on auth endpoints (the
+  `ACCESS_PATCH_TOKEN` remains an admin token for automation)
 - **Usage visibility**: `GET /api/projects/:id/usage` and the dashboard plan
   panel show targets and 24h scans against plan limits
 - **GitHub pull-request fixes**: token or GitHub App authentication, push
@@ -110,7 +110,8 @@ DATABASE_URL=postgresql://127.0.0.1/accesspatch_dev \
 Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
 (admin token; required for `/api/*` except health, auth and webhooks when set),
 `ACCESS_PATCH_REGISTRATION=0` (disable user signups), `PUBLIC_URL`
-(used for Stripe checkout redirect URLs), `ACCESS_PATCH_RENDER=1` (use
+(used for Stripe checkout redirect URLs and password reset links),
+`ACCESS_PATCH_RENDER=1` (use
 Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
 scheduler), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
 pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
@@ -119,7 +120,10 @@ pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
 `WORDPRESS_APPLICATION_PASSWORD` (WordPress REST), `SHOPIFY_STORE_DOMAIN` +
 `SHOPIFY_ADMIN_ACCESS_TOKEN` (+ optional `SHOPIFY_API_VERSION`), and
 `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` + `STRIPE_PRICE_PRO` +
-`STRIPE_PRICE_AGENCY` (billing).
+`STRIPE_PRICE_AGENCY` (billing), and `MAIL_FROM` + `RESEND_API_KEY` **or**
+`SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` for
+password reset emails (without a provider the link is printed to the API log;
+`PUBLIC_URL` builds the reset link when set).
 
 `POST /api/targets/:id/pull-request` opens a pull request with the available
 source fixes for a target that has `repoOwner` and `repoName` set. GitHub push
@@ -202,6 +206,8 @@ docs/GITHUB_APP.md GitHub App setup
   dashboard, registration e2e test (done)
 - **v1.6** — profile update, session management, usage endpoint and dashboard
   display, delete project/target actions (done)
+- **v1.7** — self-service password reset by email with single-use tokens,
+  pluggable Resend/SMTP delivery, dashboard forgot/reset flow (done)
 
 ## License
 
