@@ -45,6 +45,11 @@ import { renderReportPdf } from './pdf.js';
 import { sendProjectDigest } from './digest.js';
 import { buildEvidencePack } from './evidence.js';
 import {
+  InvalidScanUrlError,
+  ScanFetchError,
+  scanPublicUrl,
+} from './public-scan.js';
+import {
   INVITE_TTL_MS,
   PASSWORD_RESET_TTL_MS,
   hashPassword,
@@ -86,6 +91,10 @@ export interface AppOptions {
   mailer?: Mailer;
   passwordResetTtlMs?: number;
   inviteTtlMs?: number;
+  publicScan?: {
+    allowPrivateUrls?: boolean;
+    rateLimit?: { windowMs?: number; max?: number };
+  };
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -156,6 +165,8 @@ const inviteSchema = z.object({
   role: memberRoleSchema.default('viewer'),
 });
 const acceptInviteSchema = z.object({ token: z.string().min(16) });
+
+const publicScanSchema = z.object({ url: z.string().url().max(2048) });
 
 function badRequest(reply: FastifyReply, details: unknown) {
   return reply.code(400).send({ error: 'Invalid request', details });
@@ -231,6 +242,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     windowMs: options.authRateLimit?.windowMs ?? 10 * 60 * 1000,
     max: options.authRateLimit?.max ?? 30,
   });
+
+  const publicScanLimiter = new FixedWindowRateLimiter({
+    windowMs: options.publicScan?.rateLimit?.windowMs ?? 10 * 60 * 1000,
+    max: options.publicScan?.rateLimit?.max ?? 5,
+  });
+
+  function rateLimitPublicScan(request: FastifyRequest, reply: FastifyReply): boolean {
+    const result = publicScanLimiter.check(`public-scan:${request.ip}`);
+    if (result.allowed) return false;
+    reply.header('retry-after', String(result.retryAfterSeconds ?? 60));
+    reply.code(429).send({ error: 'Too many scans. Try again later.' });
+    return true;
+  }
 
   function rateLimitAuth(request: FastifyRequest, reply: FastifyReply): boolean {
     const result = authLimiter.check(`${request.url.split('?')[0]}:${request.ip}`);
@@ -352,7 +376,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       url.startsWith('/api/auth/register') ||
       url.startsWith('/api/auth/login') ||
       url.startsWith('/api/auth/forgot-password') ||
-      url.startsWith('/api/auth/reset-password');
+      url.startsWith('/api/auth/reset-password') ||
+      url.startsWith('/api/public/scan');
 
     if (isPublicApi) {
       request.auth = { kind: 'anonymous' };
@@ -368,6 +393,25 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   app.get('/api/health', async () => ({ ok: true }));
+
+  app.post<{ Body: unknown }>('/api/public/scan', async (request, reply) => {
+    if (rateLimitPublicScan(request, reply)) return;
+    const parsed = publicScanSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    try {
+      return await scanPublicUrl(parsed.data.url, {
+        allowPrivate: options.publicScan?.allowPrivateUrls,
+      });
+    } catch (err) {
+      if (err instanceof InvalidScanUrlError) {
+        return reply.code(400).send({ error: err.message });
+      }
+      if (err instanceof ScanFetchError) {
+        return reply.code(502).send({ error: err.message });
+      }
+      return reply.code(500).send({ error: 'Scan failed' });
+    }
+  });
 
   // Auth
   app.post<{ Body: unknown }>('/api/auth/register', async (request, reply) => {

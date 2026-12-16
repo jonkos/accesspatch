@@ -1,0 +1,196 @@
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { createServer, type Server } from 'node:http';
+import type { FastifyInstance } from 'fastify';
+import { InMemoryRepository } from '@accesspatch/store';
+import { buildApp } from '../src/app.js';
+import {
+  fetchPublicHtml,
+  InvalidScanUrlError,
+  isPrivateAddress,
+  validateScanUrl,
+} from '../src/public-scan.js';
+
+describe('Public scan URL safety', () => {
+  it('classifies private and special-use addresses', () => {
+    for (const address of [
+      '127.0.0.1',
+      '10.0.0.1',
+      '172.16.5.4',
+      '192.168.1.10',
+      '169.254.169.254',
+      '0.0.0.0',
+      '224.0.0.1',
+      '::1',
+      'fe80::1',
+      'fd00::1',
+      '::ffff:127.0.0.1',
+    ]) {
+      expect(isPrivateAddress(address)).toBe(true);
+    }
+    expect(isPrivateAddress('8.8.8.8')).toBe(false);
+    expect(isPrivateAddress('2606:4700:4700::1111')).toBe(false);
+  });
+
+  it('rejects non-HTTP, credentialed and localhost URLs', async () => {
+    await expect(validateScanUrl('file:///etc/passwd')).rejects.toBeInstanceOf(InvalidScanUrlError);
+    await expect(validateScanUrl('ftp://example.com/file')).rejects.toBeInstanceOf(
+      InvalidScanUrlError,
+    );
+    await expect(validateScanUrl('https://user:pass@example.com')).rejects.toBeInstanceOf(
+      InvalidScanUrlError,
+    );
+    await expect(validateScanUrl('http://localhost:8080')).rejects.toBeInstanceOf(
+      InvalidScanUrlError,
+    );
+    await expect(validateScanUrl('http://127.0.0.1/')).rejects.toBeInstanceOf(InvalidScanUrlError);
+    await expect(validateScanUrl('http://[::1]/')).rejects.toBeInstanceOf(InvalidScanUrlError);
+    await expect(validateScanUrl('https://example.com:8443/')).rejects.toBeInstanceOf(
+      InvalidScanUrlError,
+    );
+  });
+
+  it('blocks redirects to private addresses', async () => {
+    const fetchImpl = (async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: 'http://127.0.0.1/secret' },
+      })) as unknown as typeof fetch;
+    await expect(
+      fetchPublicHtml('https://8.8.8.8/', { fetchImpl, allowPrivate: false }),
+    ).rejects.toBeInstanceOf(InvalidScanUrlError);
+  });
+});
+
+describe('Public scan endpoint', () => {
+  let app: FastifyInstance;
+  let server: Server;
+  let pageUrl: string;
+
+  beforeAll(async () => {
+    server = createServer((request, response) => {
+      if (request.url === '/text') {
+        response.writeHead(200, { 'content-type': 'text/plain' });
+        response.end('not html');
+        return;
+      }
+      if (request.url === '/missing') {
+        response.writeHead(404, { 'content-type': 'text/html' });
+        response.end('<h1>Not found</h1>');
+        return;
+      }
+      response.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+      response.end(
+        '<!doctype html><html lang="en"><head><title>Public scan</title><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no"></head><body><a href="#main">Skip to main content</a><main id="main"><h1>Hello</h1><img src="a.png"><input type="image" src="go.png" name="go"></main></body></html>',
+      );
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No test server address');
+    pageUrl = `http://127.0.0.1:${address.port}/`;
+
+    app = await buildApp({
+      repo: new InMemoryRepository(),
+      token: 'admin-token',
+      webDir: null,
+      publicScan: { allowPrivateUrls: true, rateLimit: { max: 20 } },
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('scans a page without auth and returns a summary', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/public/scan',
+      payload: { url: pageUrl },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    expect(body.url).toBe(pageUrl);
+    expect(body.totalIssues).toBeGreaterThanOrEqual(3);
+    expect(body.fixableIssues).toBeGreaterThanOrEqual(3);
+    expect(body.bySeverity.critical).toBeGreaterThanOrEqual(2);
+    const ruleIds = body.issues.map((issue: { ruleId: string }) => issue.ruleId);
+    expect(ruleIds).toEqual(
+      expect.arrayContaining(['image-alt', 'input-image-alt', 'meta-viewport']),
+    );
+    expect(body.fixes).toEqual(
+      expect.arrayContaining(['image-alt', 'input-image-alt', 'meta-viewport']),
+    );
+    expect(body.truncated).toBe(false);
+    expect(body.scannedAt).toBeTruthy();
+  });
+
+  it('returns helpful errors for non-HTML and failed pages', async () => {
+    const text = await app.inject({
+      method: 'POST',
+      url: '/api/public/scan',
+      payload: { url: new URL('/text', pageUrl).toString() },
+    });
+    expect(text.statusCode).toBe(502);
+    expect(text.json().error).toContain('does not return an HTML page');
+
+    const missing = await app.inject({
+      method: 'POST',
+      url: '/api/public/scan',
+      payload: { url: new URL('/missing', pageUrl).toString() },
+    });
+    expect(missing.statusCode).toBe(502);
+    expect(missing.json().error).toContain('HTTP 404');
+
+    const invalid = await app.inject({
+      method: 'POST',
+      url: '/api/public/scan',
+      payload: { url: 'not a url' },
+    });
+    expect(invalid.statusCode).toBe(400);
+  });
+
+  it('rejects private addresses when default configuration is used', async () => {
+    const safeApp = await buildApp({
+      repo: new InMemoryRepository(),
+      token: 'admin-token',
+      webDir: null,
+    });
+    try {
+      const res = await safeApp.inject({
+        method: 'POST',
+        url: '/api/public/scan',
+        payload: { url: 'http://127.0.0.1/' },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toContain('Private and internal');
+    } finally {
+      await safeApp.close();
+    }
+  });
+
+  it('rate limits public scans per IP', async () => {
+    const limited = await buildApp({
+      repo: new InMemoryRepository(),
+      token: 'admin-token',
+      webDir: null,
+      publicScan: { allowPrivateUrls: true, rateLimit: { max: 1 } },
+    });
+    try {
+      const first = await limited.inject({
+        method: 'POST',
+        url: '/api/public/scan',
+        payload: { url: pageUrl },
+      });
+      expect(first.statusCode).toBe(200);
+      const second = await limited.inject({
+        method: 'POST',
+        url: '/api/public/scan',
+        payload: { url: pageUrl },
+      });
+      expect(second.statusCode).toBe(429);
+      expect(second.headers['retry-after']).toBeTruthy();
+    } finally {
+      await limited.close();
+    }
+  });
+});
