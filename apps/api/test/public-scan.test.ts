@@ -122,6 +122,87 @@ describe('Public scan endpoint', () => {
     );
     expect(body.truncated).toBe(false);
     expect(body.scannedAt).toBeTruthy();
+    expect(body.shareToken).toMatch(/^[a-f0-9]{48}$/);
+  });
+
+  it('shares a scan result, captures leads, records page views and reports analytics', async () => {
+    const scanRes = await app.inject({
+      method: 'POST',
+      url: '/api/public/scan',
+      payload: { url: pageUrl },
+    });
+    expect(scanRes.statusCode).toBe(200);
+    const shareToken = scanRes.json().shareToken as string;
+
+    const shared = await app.inject({
+      method: 'GET',
+      url: `/api/public/scan/${shareToken}`,
+    });
+    expect(shared.statusCode).toBe(200);
+    expect(shared.json()).toMatchObject({
+      url: pageUrl,
+      shareToken,
+      totalIssues: scanRes.json().totalIssues,
+    });
+    const missing = await app.inject({
+      method: 'GET',
+      url: '/api/public/scan/does-not-exist',
+    });
+    expect(missing.statusCode).toBe(404);
+
+    const lead = await app.inject({
+      method: 'POST',
+      url: `/api/public/scan/${shareToken}/email`,
+      payload: { email: 'Lead@Example.com' },
+    });
+    expect(lead.statusCode).toBe(200);
+    expect(lead.json()).toEqual({ ok: true });
+    const badLead = await app.inject({
+      method: 'POST',
+      url: `/api/public/scan/${shareToken}/email`,
+      payload: { email: 'not-an-email' },
+    });
+    expect(badLead.statusCode).toBe(400);
+    const missingLead = await app.inject({
+      method: 'POST',
+      url: '/api/public/scan/does-not-exist/email',
+      payload: { email: 'lead@example.com' },
+    });
+    expect(missingLead.statusCode).toBe(404);
+
+    const pageview = await app.inject({
+      method: 'POST',
+      url: '/api/public/analytics/pageview',
+      payload: { path: '/free-accessibility-checker.html', referrer: 'https://search.example/' },
+    });
+    expect(pageview.statusCode).toBe(204);
+    const invalidPageview = await app.inject({
+      method: 'POST',
+      url: '/api/public/analytics/pageview',
+      payload: { path: 'no-leading-slash' },
+    });
+    expect(invalidPageview.statusCode).toBe(400);
+
+    const unauth = await app.inject({ method: 'GET', url: '/api/admin/analytics' });
+    expect(unauth.statusCode).toBe(401);
+    const stats = await app.inject({
+      method: 'GET',
+      url: '/api/admin/analytics?days=7',
+      headers: { authorization: 'Bearer admin-token' },
+    });
+    expect(stats.statusCode).toBe(200);
+    const summary = stats.json();
+    expect(summary.days).toBe(7);
+    expect(summary.totals.scans).toBeGreaterThanOrEqual(2);
+    expect(summary.totals.pageviews).toBeGreaterThanOrEqual(1);
+    expect(summary.totals.leads).toBeGreaterThanOrEqual(1);
+    expect(summary.recentLeads[0].email).toBe('lead@example.com');
+    expect(summary.topHosts.map((item: { hostname: string }) => item.hostname)).toContain(
+      '127.0.0.1',
+    );
+    expect(summary.topPages.map((item: { path: string }) => item.path)).toContain(
+      '/free-accessibility-checker.html',
+    );
   });
 
   it('returns helpful errors for non-HTML and failed pages', async () => {
@@ -189,6 +270,46 @@ describe('Public scan endpoint', () => {
       });
       expect(second.statusCode).toBe(429);
       expect(second.headers['retry-after']).toBeTruthy();
+    } finally {
+      await limited.close();
+    }
+  });
+
+  it('rate limits result, lead and pageview endpoints per IP', async () => {
+    const limited = await buildApp({
+      repo: new InMemoryRepository(),
+      token: 'admin-token',
+      webDir: null,
+      publicScan: {
+        allowPrivateUrls: true,
+        rateLimit: { max: 10 },
+        resultRateLimit: { max: 1 },
+        leadRateLimit: { max: 1 },
+        analyticsRateLimit: { max: 1 },
+      },
+    });
+    try {
+      const scan = await limited.inject({
+        method: 'POST',
+        url: '/api/public/scan',
+        payload: { url: pageUrl },
+      });
+      const token = scan.json().shareToken as string;
+
+      expect((await limited.inject({ method: 'GET', url: `/api/public/scan/${token}` })).statusCode).toBe(200);
+      expect((await limited.inject({ method: 'GET', url: `/api/public/scan/${token}` })).statusCode).toBe(429);
+
+      const lead = { method: 'POST' as const, url: `/api/public/scan/${token}/email`, payload: { email: 'lead@example.com' } };
+      expect((await limited.inject(lead)).statusCode).toBe(200);
+      expect((await limited.inject(lead)).statusCode).toBe(429);
+
+      const pageview = {
+        method: 'POST' as const,
+        url: '/api/public/analytics/pageview',
+        payload: { path: '/' },
+      };
+      expect((await limited.inject(pageview)).statusCode).toBe(204);
+      expect((await limited.inject(pageview)).statusCode).toBe(429);
     } finally {
       await limited.close();
     }

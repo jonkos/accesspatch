@@ -69,6 +69,24 @@ export interface AuditEventListOptions {
   offset?: number;
 }
 
+export interface PublicScanRecord {
+  id: string;
+  shareToken: string;
+  url: string;
+  hostname: string;
+  result: Record<string, unknown>;
+  leadEmail: string | null;
+  createdAt: string;
+}
+
+export interface PageViewRecord {
+  id: string;
+  site: string;
+  path: string;
+  referrer: string | null;
+  createdAt: string;
+}
+
 export interface ProjectMember {
   projectId: string;
   userId: string;
@@ -287,6 +305,19 @@ export interface Repository {
   removeProjectMember(projectId: string, userId: string): Promise<boolean>;
   listProjectMembers(projectId: string): Promise<ProjectMember[]>;
   listProjectsForUser(userId: string): Promise<Project[]>;
+
+  // Public scan demo and site analytics
+  createPublicScan(input: {
+    shareToken: string;
+    url: string;
+    hostname: string;
+    result: Record<string, unknown>;
+  }): Promise<PublicScanRecord>;
+  getPublicScanByShareToken(shareToken: string): Promise<PublicScanRecord | null>;
+  setPublicScanLead(shareToken: string, email: string): Promise<boolean>;
+  createPageView(input: { site: string; path: string; referrer?: string | null }): Promise<void>;
+  listPublicScans(since: string): Promise<PublicScanRecord[]>;
+  listPageViews(since: string): Promise<PageViewRecord[]>;
 
   // Project invitations
   createProjectInvite(input: NewProjectInvite): Promise<ProjectInvite>;

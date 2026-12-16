@@ -10,10 +10,12 @@ import type {
   NewAuditEvent,
   NewProjectInvite,
   NewTarget,
+  PageViewRecord,
   Project,
   ProjectInvite,
   ProjectMember,
   ProjectRole,
+  PublicScanRecord,
   ReportRecord,
   Repository,
   Scan,
@@ -156,6 +158,32 @@ function mapAuditEvent(row: Row): AuditEvent {
     entityType: row.entity_type ?? null,
     entityId: row.entity_id ?? null,
     metadata,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapPublicScan(row: Row): PublicScanRecord {
+  const result =
+    typeof row.result === 'string'
+      ? (JSON.parse(row.result) as Record<string, unknown>)
+      : (row.result as Record<string, unknown>);
+  return {
+    id: row.id,
+    shareToken: row.share_token,
+    url: row.url,
+    hostname: row.hostname,
+    result,
+    leadEmail: row.lead_email ?? null,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapPageView(row: Row): PageViewRecord {
+  return {
+    id: row.id,
+    site: row.site,
+    path: row.path,
+    referrer: row.referrer ?? null,
     createdAt: iso(row.created_at),
   };
 }
@@ -702,6 +730,63 @@ export class PostgresRepository implements Repository {
       [userId],
     );
     return res.rows.map(mapProject);
+  }
+
+  async createPublicScan(input: {
+    shareToken: string;
+    url: string;
+    hostname: string;
+    result: Record<string, unknown>;
+  }): Promise<PublicScanRecord> {
+    const res = await this.pool.query(
+      `insert into public_scans (share_token, url, hostname, result)
+       values ($1, $2, $3, $4)
+       returning *`,
+      [input.shareToken, input.url, input.hostname, JSON.stringify(input.result)],
+    );
+    return mapPublicScan(res.rows[0]);
+  }
+
+  async getPublicScanByShareToken(shareToken: string): Promise<PublicScanRecord | null> {
+    const res = await this.pool.query('select * from public_scans where share_token = $1', [
+      shareToken,
+    ]);
+    return res.rows[0] ? mapPublicScan(res.rows[0]) : null;
+  }
+
+  async setPublicScanLead(shareToken: string, email: string): Promise<boolean> {
+    const res = await this.pool.query(
+      'update public_scans set lead_email = $2 where share_token = $1',
+      [shareToken, email],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async createPageView(input: {
+    site: string;
+    path: string;
+    referrer?: string | null;
+  }): Promise<void> {
+    await this.pool.query(
+      'insert into page_views (site, path, referrer) values ($1, $2, $3)',
+      [input.site, input.path, input.referrer ?? null],
+    );
+  }
+
+  async listPublicScans(since: string): Promise<PublicScanRecord[]> {
+    const res = await this.pool.query(
+      'select * from public_scans where created_at >= $1 order by created_at asc',
+      [since],
+    );
+    return res.rows.map(mapPublicScan);
+  }
+
+  async listPageViews(since: string): Promise<PageViewRecord[]> {
+    const res = await this.pool.query(
+      'select * from page_views where created_at >= $1 order by created_at asc',
+      [since],
+    );
+    return res.rows.map(mapPageView);
   }
 
   async createProjectInvite(input: NewProjectInvite): Promise<ProjectInvite> {

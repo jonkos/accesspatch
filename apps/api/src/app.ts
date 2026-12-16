@@ -3,7 +3,7 @@ import Fastify, {
   type FastifyReply,
   type FastifyRequest,
 } from 'fastify';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
@@ -49,6 +49,7 @@ import {
   ScanFetchError,
   scanPublicUrl,
 } from './public-scan.js';
+import { buildGrowthAnalytics } from './growth.js';
 import {
   INVITE_TTL_MS,
   PASSWORD_RESET_TTL_MS,
@@ -94,6 +95,9 @@ export interface AppOptions {
   publicScan?: {
     allowPrivateUrls?: boolean;
     rateLimit?: { windowMs?: number; max?: number };
+    resultRateLimit?: { windowMs?: number; max?: number };
+    leadRateLimit?: { windowMs?: number; max?: number };
+    analyticsRateLimit?: { windowMs?: number; max?: number };
   };
 }
 
@@ -167,6 +171,14 @@ const inviteSchema = z.object({
 const acceptInviteSchema = z.object({ token: z.string().min(16) });
 
 const publicScanSchema = z.object({ url: z.string().url().max(2048) });
+
+const publicLeadSchema = z.object({ email: z.string().email().max(254) });
+
+const pageViewSchema = z.object({
+  path: z.string().min(1).max(500).startsWith('/'),
+  referrer: z.string().max(1000).nullable().optional(),
+  site: z.string().min(1).max(40).optional(),
+});
 
 function badRequest(reply: FastifyReply, details: unknown) {
   return reply.code(400).send({ error: 'Invalid request', details });
@@ -247,13 +259,41 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     windowMs: options.publicScan?.rateLimit?.windowMs ?? 10 * 60 * 1000,
     max: options.publicScan?.rateLimit?.max ?? 5,
   });
+  const publicResultLimiter = new FixedWindowRateLimiter({
+    windowMs: options.publicScan?.resultRateLimit?.windowMs ?? 10 * 60 * 1000,
+    max: options.publicScan?.resultRateLimit?.max ?? 60,
+  });
+  const publicLeadLimiter = new FixedWindowRateLimiter({
+    windowMs: options.publicScan?.leadRateLimit?.windowMs ?? 10 * 60 * 1000,
+    max: options.publicScan?.leadRateLimit?.max ?? 5,
+  });
+  const analyticsLimiter = new FixedWindowRateLimiter({
+    windowMs: options.publicScan?.analyticsRateLimit?.windowMs ?? 10 * 60 * 1000,
+    max: options.publicScan?.analyticsRateLimit?.max ?? 120,
+  });
 
-  function rateLimitPublicScan(request: FastifyRequest, reply: FastifyReply): boolean {
-    const result = publicScanLimiter.check(`public-scan:${request.ip}`);
+  function applyRateLimit(
+    limiter: FixedWindowRateLimiter,
+    keyPrefix: string,
+    request: FastifyRequest,
+    reply: FastifyReply,
+    message: string,
+  ): boolean {
+    const result = limiter.check(`${keyPrefix}:${request.ip}`);
     if (result.allowed) return false;
     reply.header('retry-after', String(result.retryAfterSeconds ?? 60));
-    reply.code(429).send({ error: 'Too many scans. Try again later.' });
+    reply.code(429).send({ error: message });
     return true;
+  }
+
+  function rateLimitPublicScan(request: FastifyRequest, reply: FastifyReply): boolean {
+    return applyRateLimit(
+      publicScanLimiter,
+      'public-scan',
+      request,
+      reply,
+      'Too many scans. Try again later.',
+    );
   }
 
   function rateLimitAuth(request: FastifyRequest, reply: FastifyReply): boolean {
@@ -377,7 +417,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       url.startsWith('/api/auth/login') ||
       url.startsWith('/api/auth/forgot-password') ||
       url.startsWith('/api/auth/reset-password') ||
-      url.startsWith('/api/public/scan');
+      url.startsWith('/api/public/scan') ||
+      url.startsWith('/api/public/analytics/pageview');
 
     if (isPublicApi) {
       request.auth = { kind: 'anonymous' };
@@ -399,9 +440,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const parsed = publicScanSchema.safeParse(request.body);
     if (!parsed.success) return badRequest(reply, parsed.error.flatten());
     try {
-      return await scanPublicUrl(parsed.data.url, {
+      const result = await scanPublicUrl(parsed.data.url, {
         allowPrivate: options.publicScan?.allowPrivateUrls,
       });
+      const shareToken = randomBytes(24).toString('hex');
+      await repo.createPublicScan({
+        shareToken,
+        url: result.url,
+        hostname: new URL(result.url).hostname,
+        result: result as unknown as Record<string, unknown>,
+      });
+      return { ...result, shareToken };
     } catch (err) {
       if (err instanceof InvalidScanUrlError) {
         return reply.code(400).send({ error: err.message });
@@ -411,6 +460,79 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       }
       return reply.code(500).send({ error: 'Scan failed' });
     }
+  });
+
+  app.get<{ Params: { token: string } }>('/api/public/scan/:token', async (request, reply) => {
+    if (
+      applyRateLimit(
+        publicResultLimiter,
+        'public-result',
+        request,
+        reply,
+        'Too many requests. Try again later.',
+      )
+    ) {
+      return;
+    }
+    const record = await repo.getPublicScanByShareToken(request.params.token);
+    if (!record) return reply.code(404).send({ error: 'Scan result not found' });
+    return { ...record.result, shareToken: record.shareToken };
+  });
+
+  app.post<{ Params: { token: string }; Body: unknown }>(
+    '/api/public/scan/:token/email',
+    async (request, reply) => {
+      if (
+        applyRateLimit(
+          publicLeadLimiter,
+          'public-lead',
+          request,
+          reply,
+          'Too many requests. Try again later.',
+        )
+      ) {
+        return;
+      }
+      const parsed = publicLeadSchema.safeParse(request.body);
+      if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+      const saved = await repo.setPublicScanLead(
+        request.params.token,
+        parsed.data.email.trim().toLowerCase(),
+      );
+      if (!saved) return reply.code(404).send({ error: 'Scan result not found' });
+      return { ok: true };
+    },
+  );
+
+  app.post<{ Body: unknown }>('/api/public/analytics/pageview', async (request, reply) => {
+    if (
+      applyRateLimit(
+        analyticsLimiter,
+        'public-analytics',
+        request,
+        reply,
+        'Too many requests. Try again later.',
+      )
+    ) {
+      return;
+    }
+    const parsed = pageViewSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    await repo.createPageView({
+      site: parsed.data.site ?? 'website',
+      path: parsed.data.path,
+      referrer: parsed.data.referrer ?? null,
+    });
+    return reply.code(204).send();
+  });
+
+  app.get<{ Querystring: { days?: string } }>('/api/admin/analytics', async (request, reply) => {
+    if (request.auth?.kind !== 'admin' && request.auth?.kind !== 'open') {
+      return reply.code(403).send({ error: 'Admin token required' });
+    }
+    const rawDays = Number(request.query.days ?? 30);
+    const days = Number.isFinite(rawDays) ? Math.min(Math.max(Math.trunc(rawDays), 1), 365) : 30;
+    return buildGrowthAnalytics(repo, days);
   });
 
   // Auth

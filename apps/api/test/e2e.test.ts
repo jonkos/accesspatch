@@ -195,6 +195,17 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('heading', { name: 'Issues', exact: true }).waitFor();
       await page.getByText('image-alt', { exact: true }).waitFor();
       await page.getByText(/Fixers available:/).waitFor();
+      expect(page.url()).toMatch(/\/scan\/[a-f0-9]{48}$/);
+      await page.getByRole('button', { name: 'Copy share link', exact: true }).waitFor();
+
+      await page.getByLabel('Email', { exact: true }).fill('scan-lead@example.com');
+      await page.getByRole('button', { name: 'Save email', exact: true }).click();
+      await page.getByText(/Thanks — we saved your email/).waitFor();
+
+      const shareUrl = page.url();
+      await page.goto(shareUrl, { waitUntil: 'load' });
+      await page.getByRole('heading', { name: 'Issues', exact: true }).waitFor();
+      await page.getByText('image-alt', { exact: true }).waitFor();
       await page.getByRole('link', { name: 'Sign in / create account', exact: true }).waitFor();
     } finally {
       await browser.close();

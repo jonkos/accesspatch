@@ -26,6 +26,11 @@ function formatDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+function isPublicScanRoute(): boolean {
+  const path = window.location.pathname;
+  return path === '/scan' || path.startsWith('/scan/');
+}
+
 function inviteStatus(invite: ProjectInvite): 'pending' | 'accepted' | 'revoked' | 'expired' {
   if (invite.acceptedAt) return 'accepted';
   if (invite.revokedAt) return 'revoked';
@@ -168,7 +173,7 @@ export default function App() {
   }
 
   useEffect(() => {
-    if (window.location.pathname.replace(/\/+$/, '') === '/scan') return;
+    if (isPublicScanRoute()) return;
     void loadProjects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -757,7 +762,7 @@ export default function App() {
     void loadProjects();
   }
 
-  if (window.location.pathname.replace(/\/+$/, '') === '/scan') {
+  if (isPublicScanRoute()) {
     return <PublicScanPage />;
   }
 

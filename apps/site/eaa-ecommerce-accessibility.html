@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EAA for Ecommerce — Accessibility Checklist & Fixes | AccessPatch</title>
+    <meta name="description" content="A practical EAA and WCAG 2.2 AA checklist for ecommerce teams: what to scan, what to fix in source, and how to keep dated evidence." />
+    <link rel="canonical" href="https://jonkos.github.io/accesspatch/eaa-ecommerce-accessibility.html" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script src="./analytics.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="./index.html" aria-label="AccessPatch home">
+          <img class="brand-logo" src="./logo.svg" alt="" width="96" height="96" />
+        </a>
+        <nav aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="./index.html#why">Why</a></li>
+            <li><a href="./index.html#features">Features</a></li>
+            <li><a href="./index.html#pricing">Pricing</a></li>
+            <li><a class="nav-scan" href="https://accesspatch.sliplane.app/scan">Free scan</a></li>
+            <li><a class="nav-github" href="https://github.com/jonkos/accesspatch">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <article class="guide container">
+        <header class="page-head">
+          <p class="eyebrow">Guide · EAA & WCAG 2.2 AA</p>
+          <h1>EAA for ecommerce: a practical accessibility checklist</h1>
+          <p class="lead">Online stores are some of the most exposed sites under the European Accessibility Act. A useful programme is less about a badge and more about finding, fixing and re-checking real pages.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://accesspatch.sliplane.app/scan">Run a free scan</a>
+            <a class="btn btn-ghost" href="./index.html#how">How it works</a>
+          </div>
+        </header>
+        <section>
+          <h2>Start with the revenue-critical journeys</h2>
+          <p>Product pages, search results, cart and checkout forms carry the most risk and the most repeated markup. A small set of high-confidence fixes there improves real use and reduces legal exposure.</p>
+          <p>Check image alt text, product option labels, form labels, heading order, table headers and link text first. These are the checks AccessPatch can scan and, in many cases, patch in source.</p>
+        </section>
+        <section>
+          <h2>Fix the source, then verify</h2>
+          <ul>
+            <li>Scan the page or site and read the issues mapped to WCAG 2.2 AA.</li>
+            <li>Apply fixers in a pull request or through your CMS and review every diff.</li>
+            <li>Re-scan the same page after deploy to confirm the issue is fixed.</li>
+            <li>Keep a dated report and activity log for internal or client evidence.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>Keep evidence you can hand over</h2>
+          <p>AccessPatch stores dated HTML/PDF reports, regression history and a project audit log, and exports them as a ZIP evidence pack. That is useful for a developer handover, an agency client or a procurement request — without claiming legal compliance for the whole site.</p>
+        </section>
+        <section>
+          <h2>Where to begin</h2>
+          <p>Run one product page through the free scanner to see the most common issues. If they are fixable markup problems, connect the repository or CMS and review a pull request instead of maintaining a manual checklist.</p>
+        </section>
+        <section class="guide-cta">
+          <h2>Check a product page now</h2>
+          <p>Start with one high-traffic page, then expand to scheduled scans and evidence exports.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://accesspatch.sliplane.app/scan">Open the free scanner</a>
+            <a class="btn btn-ghost" href="https://github.com/jonkos/accesspatch">View on GitHub</a>
+          </div>
+        </section>
+      </article>
+    </main>
+
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <p>AccessPatch &middot; open source under AGPL-3.0</p>
+        <nav class="footer-guides" aria-label="Guides">
+          <a href="./free-accessibility-checker.html">Free checker</a>
+          <a href="./eaa-ecommerce-accessibility.html">EAA for ecommerce</a>
+          <a href="./accessibe-alternative.html">accessiBe alternative</a>
+          <a href="./accessibility-scanner-alternative.html">Scanner alternative</a>
+          <a href="https://github.com/jonkos/accesspatch">GitHub</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

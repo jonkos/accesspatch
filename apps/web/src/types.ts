@@ -127,6 +127,7 @@ export interface PublicScanResult {
   issues: PublicScanIssue[];
   truncated: boolean;
   fixes: string[];
+  shareToken: string;
 }
 
 export interface ReportRecord {

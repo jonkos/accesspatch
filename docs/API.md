@@ -86,13 +86,29 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 
 - `POST /api/public/scan` — body `{ "url": "https://example.com" }`; no auth.
 - Fetched HTML is checked with AccessPatch's static rule engine and returns:
-  `{ url, scannedAt, totalIssues, fixableIssues, bySeverity: { critical, serious, moderate, minor }, issues, truncated, fixes }`.
+  `{ url, scannedAt, totalIssues, fixableIssues, bySeverity: { critical, serious, moderate, minor }, issues, truncated, fixes, shareToken }`.
   `issues` is capped at 50 entries; `fixes` lists matching auto-fixer rule ids.
-- Limits and safety: per-IP rate limit (default 5 scans / 10 minutes, `429` +
-  `Retry-After`), standard HTTP/HTTPS ports only, private/loopback/link-local
-  addresses rejected (including redirect targets), 2 MB response cap, 10 second
-  fetch timeout, HTML responses only. Static rules only — no browser rendering.
-- `GET /scan` serves the dashboard's public scan page (no sign-in required).
+  `shareToken` is a random token for the stored scan.
+- `GET /api/public/scan/:token` — returns the stored result with `shareToken`;
+  `404` for an unknown token. Per-IP rate limited (60 / 10 minutes).
+- `POST /api/public/scan/:token/email` — body `{ "email": "you@example.com" }`;
+  saves the lead on the stored scan and returns `204`. Per-IP rate limited
+  (5 / 10 minutes).
+- `POST /api/public/analytics/pageview` — body `{ "path": "/", "referrer"?: "…", "site"?: "website" }`;
+  records one anonymous pageview and returns `204`; `path` must start with `/`.
+  Per-IP rate limited (120 / 10 minutes).
+- Limits and safety: per-IP rate limit on scanning (default 5 scans / 10
+  minutes, `429` + `Retry-After`), standard HTTP/HTTPS ports only,
+  private/loopback/link-local addresses rejected (including redirect targets),
+  2 MB response cap, 10 second fetch timeout, HTML responses only. Static rules
+  only — no browser rendering.
+- `GET /scan` and `GET /scan/:token` serve the dashboard's public scan page
+  (no sign-in required); the token route reloads a shared result.
+- `GET /api/admin/analytics?days=30` — admin/open only; returns totals (scans,
+  pageviews, leads, conversion rate), per-day counts, top hosts, top pages and
+  recent leads for the last 1–90 days.
+
+All public endpoints are rate-limited per IP (in-memory, per-process).
 
 ## Projects
 

@@ -756,6 +756,77 @@ button:focus-visible,
   text-align: center;
 }
 
+/* Guide pages */
+.guide {
+  max-width: 860px;
+  padding-top: 54px;
+  padding-bottom: 82px;
+}
+
+.guide .page-head {
+  margin-bottom: 8px;
+}
+
+.guide .page-head h1 {
+  max-width: 22ch;
+  margin: 0 0 18px;
+  font-size: clamp(2rem, 4.4vw, 2.9rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.05;
+}
+
+.guide .lead {
+  max-width: 64ch;
+  margin: 0 0 24px;
+  font-size: 1.08rem;
+  color: var(--ink-soft);
+}
+
+.guide section {
+  margin-top: 32px;
+}
+
+.guide h2 {
+  margin: 0 0 10px;
+  font-size: clamp(1.3rem, 2.4vw, 1.65rem);
+}
+
+.guide p {
+  max-width: 72ch;
+  color: var(--ink-soft);
+}
+
+.guide ul {
+  display: grid;
+  gap: 8px;
+  max-width: 72ch;
+  margin: 0 0 1em;
+  padding-left: 20px;
+  color: var(--ink-soft);
+}
+
+.guide li::marker {
+  color: var(--clay);
+}
+
+.guide-cta {
+  margin-top: 44px;
+  padding: 26px;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--blue);
+  border-radius: 4px;
+  background: var(--paper-3);
+}
+
+.guide-cta h2 {
+  margin-bottom: 8px;
+}
+
+.guide-cta p {
+  margin-bottom: 16px;
+}
+
 /* Footer */
 .footer {
   padding: 26px 0;
@@ -778,6 +849,17 @@ button:focus-visible,
 
 .footer a {
   color: var(--ink);
+}
+
+.footer-guides {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  font-size: 0.82rem;
+}
+
+.footer-guides a {
+  color: var(--ink-soft);
 }
 
 @media (max-width: 960px) {

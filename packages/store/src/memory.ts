@@ -10,10 +10,12 @@ import type {
   NewAuditEvent,
   NewProjectInvite,
   NewTarget,
+  PageViewRecord,
   Project,
   ProjectInvite,
   ProjectMember,
   ProjectRole,
+  PublicScanRecord,
   ReportRecord,
   Repository,
   Scan,
@@ -59,6 +61,8 @@ export class InMemoryRepository implements Repository {
     string,
     ProjectInvite & { tokenHash: string; invitedBy: string | null }
   >();
+  private publicScans = new Map<string, PublicScanRecord>();
+  private pageViews: PageViewRecord[] = [];
 
   async listProjects(): Promise<Project[]> {
     return [...this.projects.values()].sort(byCreated);
@@ -622,6 +626,65 @@ export class InMemoryRepository implements Repository {
     return [...this.projects.values()]
       .filter((project) => projectIds.has(project.id))
       .sort(byCreated);
+  }
+
+  async createPublicScan(input: {
+    shareToken: string;
+    url: string;
+    hostname: string;
+    result: Record<string, unknown>;
+  }): Promise<PublicScanRecord> {
+    const record: PublicScanRecord = {
+      id: randomUUID(),
+      shareToken: input.shareToken,
+      url: input.url,
+      hostname: input.hostname,
+      result: input.result,
+      leadEmail: null,
+      createdAt: now(),
+    };
+    this.publicScans.set(record.shareToken, record);
+    return record;
+  }
+
+  async getPublicScanByShareToken(shareToken: string): Promise<PublicScanRecord | null> {
+    return this.publicScans.get(shareToken) ?? null;
+  }
+
+  async setPublicScanLead(shareToken: string, email: string): Promise<boolean> {
+    const record = this.publicScans.get(shareToken);
+    if (!record) return false;
+    record.leadEmail = email;
+    return true;
+  }
+
+  async createPageView(input: {
+    site: string;
+    path: string;
+    referrer?: string | null;
+  }): Promise<void> {
+    this.pageViews.push({
+      id: randomUUID(),
+      site: input.site,
+      path: input.path,
+      referrer: input.referrer ?? null,
+      createdAt: now(),
+    });
+  }
+
+  async listPublicScans(since: string): Promise<PublicScanRecord[]> {
+    const sinceMs = new Date(since).getTime();
+    return [...this.publicScans.values()]
+      .filter((record) => new Date(record.createdAt).getTime() >= sinceMs)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async listPageViews(since: string): Promise<PageViewRecord[]> {
+    const sinceMs = new Date(since).getTime();
+    return this.pageViews
+      .filter((view) => new Date(view.createdAt).getTime() >= sinceMs)
+      .slice()
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   async createProjectInvite(input: NewProjectInvite): Promise<ProjectInvite> {

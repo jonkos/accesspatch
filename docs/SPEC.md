@@ -187,6 +187,9 @@ Later add-ons: human audit / VPAT pack.
   `POST /api/public/scan`, SSRF-safe URL validation, static rule summary (done)
 - **v1.15** — MCP stdio server for AI coding agents: `scan_url`, `scan_html`,
   `fix_html`, `list_fixes`, `list_rules` tools (done)
+- **v1.16** — growth package: shareable public scan results, lead email
+  capture, first-party site analytics with admin stats, per-IP rate limits on
+  all public endpoints, SEO guide pages with sitemap and robots.txt (done)
 
 ## 11. Non-goals
 

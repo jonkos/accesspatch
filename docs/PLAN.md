@@ -159,3 +159,12 @@ hosted SaaS-ready).
        `list_rules`
 3. [x] Unit tests + stdio protocol tests with the official MCP client
 4. [x] `docs/MCP.md` client configs, README/site/roadmap update, final CI
+
+## v1.16 — growth package
+
+1. [x] Shareable public scan links with stored results and email lead capture
+2. [x] First-party anonymous pageview tracking and admin analytics stats endpoint
+3. [x] Per-IP limits on every public endpoint (scan, shared result, lead, analytics)
+4. [x] SEO guide pages (free checker, EAA ecommerce, accessiBe and scanner
+       alternatives), sitemap and robots.txt, site status update
+5. [x] Store migration, tests, docs, build

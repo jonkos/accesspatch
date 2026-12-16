@@ -149,6 +149,35 @@ const langIssue: Issue = {
     expect((await repo.updateUserProfile(user.id, { name: 'PG New' }))?.name).toBe('PG New');
   });
 
+  it('persists public scan results, leads and page views', async () => {
+    const scan = await repo.createPublicScan({
+      shareToken: 'pg-share-1',
+      url: 'https://example.com/',
+      hostname: 'example.com',
+      result: { totalIssues: 3, issues: [] },
+    });
+    expect((await repo.getPublicScanByShareToken('pg-share-1'))?.result).toEqual({
+      totalIssues: 3,
+      issues: [],
+    });
+    expect(await repo.setPublicScanLead('pg-share-1', 'pg-lead@example.com')).toBe(true);
+    expect((await repo.getPublicScanByShareToken('pg-share-1'))?.leadEmail).toBe(
+      'pg-lead@example.com',
+    );
+    expect(await repo.setPublicScanLead('missing', 'x@example.com')).toBe(false);
+    expect((await repo.listPublicScans('2000-01-01T00:00:00.000Z')).map((item) => item.id)).toEqual([
+      scan.id,
+    ]);
+    expect(await repo.listPublicScans('3000-01-01T00:00:00.000Z')).toEqual([]);
+
+    await repo.createPageView({ site: 'website', path: '/', referrer: 'https://example.org/' });
+    await repo.createPageView({ site: 'website', path: '/scan', referrer: null });
+    expect((await repo.listPageViews('2000-01-01T00:00:00.000Z')).map((view) => view.path)).toEqual(
+      ['/', '/scan'],
+    );
+    expect(await repo.listPageViews('3000-01-01T00:00:00.000Z')).toEqual([]);
+  });
+
   it('persists project invitations with revocation and acceptance', async () => {
     const project = await repo.createProject('PG Invites');
     const first = await repo.createProjectInvite({

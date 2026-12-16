@@ -71,6 +71,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ url }),
     }),
+  getPublicScan: (shareToken: string) =>
+    request<PublicScanResult>(`/api/public/scan/${encodeURIComponent(shareToken)}`),
+  submitPublicScanLead: (shareToken: string, email: string) =>
+    request<{ ok: boolean }>(`/api/public/scan/${encodeURIComponent(shareToken)}/email`, {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  trackPageView: (path: string, referrer: string | null, site = 'app') =>
+    request<void>('/api/public/analytics/pageview', {
+      method: 'POST',
+      body: JSON.stringify({ path, referrer, site }),
+    }),
   register: (email: string, password: string, name?: string) =>
     request<{ user: { id: string; email: string; name: string | null }; token: string }>(
       '/api/auth/register',

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://jonkos.github.io/accesspatch/sitemap.xml

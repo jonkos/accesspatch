@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Free Accessibility Checker — AccessPatch</title>
+    <meta name="description" content="Check any public web page for common WCAG 2.2 AA issues in seconds. Free, no account needed, with fixable findings and severity counts." />
+    <link rel="canonical" href="https://jonkos.github.io/accesspatch/free-accessibility-checker.html" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script src="./analytics.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="./index.html" aria-label="AccessPatch home">
+          <img class="brand-logo" src="./logo.svg" alt="" width="96" height="96" />
+        </a>
+        <nav aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="./index.html#why">Why</a></li>
+            <li><a href="./index.html#features">Features</a></li>
+            <li><a href="./index.html#pricing">Pricing</a></li>
+            <li><a class="nav-scan" href="https://accesspatch.sliplane.app/scan">Free scan</a></li>
+            <li><a class="nav-github" href="https://github.com/jonkos/accesspatch">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <article class="guide container">
+        <header class="page-head">
+          <p class="eyebrow">Free tool · no account needed</p>
+          <h1>Free accessibility checker for any public page</h1>
+          <p class="lead">Paste a public URL and get a quick preview of common WCAG 2.2 AA issues: missing alt text, unlabeled form controls, missing titles, broken heading order and more.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://accesspatch.sliplane.app/scan">Run a free scan</a>
+            <a class="btn btn-ghost" href="./index.html#how">How it works</a>
+          </div>
+        </header>
+        <section>
+          <h2>What the free scan checks</h2>
+          <p>The hosted checker fetches the page HTML and runs AccessPatch’s static rule engine: image alt text, input image labels, iframe titles, form labels, link and button names, document language and title, heading order, table header scope, skip links, positive tabindex and zoom-blocking viewport settings.</p>
+          <p>Every finding includes the WCAG criterion, severity, element selector and whether AccessPatch can fix it in source.</p>
+        </section>
+        <section>
+          <h2>What it does not do</h2>
+          <p>The free preview runs static HTML rules only. It does not render JavaScript, crawl multiple pages or run axe-core in a browser, so it is a starting point rather than a full audit.</p>
+          <p>For full browser scans, scheduled monitoring, pull-request fixes, CMS updates and dated compliance reports, create an account or self-host AccessPatch.</p>
+        </section>
+        <section>
+          <h2>How to use it</h2>
+          <ul>
+            <li>Open the free scanner and paste a public URL.</li>
+            <li>Review the issue count, severities and the elements listed.</li>
+            <li>Share the result link with your team or developer.</li>
+            <li>Move to a full project when you want fixes and reports.</li>
+          </ul>
+        </section>
+        <section class="guide-cta">
+          <h2>Try it on your site</h2>
+          <p>Run a free scan on one public page, then create a project when you want monitoring, source fixes and evidence packs.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://accesspatch.sliplane.app/scan">Open the free scanner</a>
+            <a class="btn btn-ghost" href="https://github.com/jonkos/accesspatch">View on GitHub</a>
+          </div>
+        </section>
+      </article>
+    </main>
+
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <p>AccessPatch &middot; open source under AGPL-3.0</p>
+        <nav class="footer-guides" aria-label="Guides">
+          <a href="./free-accessibility-checker.html">Free checker</a>
+          <a href="./eaa-ecommerce-accessibility.html">EAA for ecommerce</a>
+          <a href="./accessibe-alternative.html">accessiBe alternative</a>
+          <a href="./accessibility-scanner-alternative.html">Scanner alternative</a>
+          <a href="https://github.com/jonkos/accesspatch">GitHub</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

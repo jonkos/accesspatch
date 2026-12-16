@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Open-Source accessiBe Alternative — AccessPatch</title>
+    <meta name="description" content="Compare overlay accessibility widgets with source-code fixes. AccessPatch is an open-source, self-hostable alternative that opens reviewable pull requests." />
+    <link rel="canonical" href="https://jonkos.github.io/accesspatch/accessibe-alternative.html" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <script src="./analytics.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="./index.html" aria-label="AccessPatch home">
+          <img class="brand-logo" src="./logo.svg" alt="" width="96" height="96" />
+        </a>
+        <nav aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="./index.html#why">Why</a></li>
+            <li><a href="./index.html#features">Features</a></li>
+            <li><a href="./index.html#pricing">Pricing</a></li>
+            <li><a class="nav-scan" href="https://accesspatch.sliplane.app/scan">Free scan</a></li>
+            <li><a class="nav-github" href="https://github.com/jonkos/accesspatch">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <article class="guide container">
+        <header class="page-head">
+          <p class="eyebrow">Comparison · overlay vs source</p>
+          <h1>An open-source accessiBe alternative that fixes the source</h1>
+          <p class="lead">Overlay widgets add a script that tries to patch pages after load. AccessPatch takes the other route: find the issue, change the source in a reviewable diff, then re-scan to verify.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://accesspatch.sliplane.app/scan">Run a free scan</a>
+            <a class="btn btn-ghost" href="./index.html#how">How it works</a>
+          </div>
+        </header>
+        <section>
+          <h2>Why teams look for an alternative</h2>
+          <p>Overlay scripts leave the underlying markup untouched. Accessibility problems remain for people using assistive technology, and the code your team owns still has the same debt.</p>
+          <p>AccessPatch is AGPL-3.0 open source. You can run it yourself, read every rule and fixer, and keep the fixes in your repository even if you stop paying for a hosted plan.</p>
+        </section>
+        <section>
+          <h2>What AccessPatch does differently</h2>
+          <ul>
+            <li>Scans pages with static rules and, when enabled, headless Chromium plus axe-core.</li>
+            <li>Opens pull requests with source fixes for common problems, or applies them through WordPress, Shopify, Ghost and Drupal APIs.</li>
+            <li>Never auto-merges: a developer reviews each change.</li>
+            <li>Tracks new, fixed and regressed issues over time and keeps dated reports.</li>
+          </ul>
+        </section>
+        <section>
+          <h2>A note on claims</h2>
+          <p>AccessPatch does not claim “100% compliance” or repair every accessibility barrier. It handles a focused set of markup issues well, keeps evidence and leaves judgement about complex interactions to a human review.</p>
+        </section>
+        <section>
+          <h2>Try before you choose</h2>
+          <p>Run a free scan on a public page to see the kinds of issues AccessPatch detects, then review the open-source code or self-host the stack with Docker Compose.</p>
+        </section>
+        <section class="guide-cta">
+          <h2>See what your markup looks like</h2>
+          <p>Scan a page for free, or read the source and run the whole stack yourself.</p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://accesspatch.sliplane.app/scan">Open the free scanner</a>
+            <a class="btn btn-ghost" href="https://github.com/jonkos/accesspatch">View on GitHub</a>
+          </div>
+        </section>
+      </article>
+    </main>
+
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <p>AccessPatch &middot; open source under AGPL-3.0</p>
+        <nav class="footer-guides" aria-label="Guides">
+          <a href="./free-accessibility-checker.html">Free checker</a>
+          <a href="./eaa-ecommerce-accessibility.html">EAA for ecommerce</a>
+          <a href="./accessibe-alternative.html">accessiBe alternative</a>
+          <a href="./accessibility-scanner-alternative.html">Scanner alternative</a>
+          <a href="https://github.com/jonkos/accesspatch">GitHub</a>
+        </nav>
+      </div>
+    </footer>
+  </body>
+</html>

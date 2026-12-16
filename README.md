@@ -36,7 +36,14 @@ AccessPatch does the fixing in your repository:
   headless Chromium and runs axe-core, mapped to WCAG issues
 - **Public scan demo**: `/scan` page and `POST /api/public/scan` — no account
   needed; scans one public URL with static rules, rate-limited per IP, with
-  SSRF-safe URL validation and redirect checks
+  SSRF-safe URL validation and redirect checks, shareable result links and
+  optional email capture
+- **First-party usage analytics**: anonymous pageview beacon on the site,
+  per-IP rate limits on every public endpoint, and an admin stats endpoint
+  (`GET /api/admin/analytics`) covering scans, pageviews, leads and top pages
+- **SEO / use-case guide pages** in `apps/site`: free checker, EAA for
+  ecommerce, accessiBe alternative and scanner alternative, with sitemap and
+  robots.txt
 - **MCP server** (`packages/mcp`): stdio server with `scan_url`, `scan_html`,
   `fix_html`, `list_fixes` and `list_rules` tools for AI coding agents
   ([docs/MCP.md](docs/MCP.md))
@@ -257,6 +264,9 @@ docs/MCP.md        MCP server and client configuration
   with SSRF-safe URL checks and static rule summary (done)
 - **v1.15** — MCP server package: stdio tools for AI coding agents
   (`scan_url`, `scan_html`, `fix_html`, `list_fixes`, `list_rules`) (done)
+- **v1.16** — growth package: shareable public scan links, lead email capture,
+  first-party site analytics and admin stats, per-IP limits on every public
+  endpoint, SEO guide pages with sitemap/robots (done)
 
 ## License
 

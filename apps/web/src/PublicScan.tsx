@@ -1,29 +1,84 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { api } from './api';
 import type { PublicScanResult } from './types';
 
 const SEVERITIES = ['critical', 'serious', 'moderate', 'minor'] as const;
+
+function shareTokenFromLocation(): string | null {
+  const match = window.location.pathname.match(/^\/scan\/([a-f0-9]+)$/);
+  return match ? match[1] : null;
+}
 
 export default function PublicScanPage() {
   const [url, setUrl] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PublicScanResult | null>(null);
+  const [shareToken, setShareToken] = useState<string | null>(() => shareTokenFromLocation());
+  const [copied, setCopied] = useState(false);
+  const [leadEmail, setLeadEmail] = useState('');
+  const [leadSent, setLeadSent] = useState(false);
+  const [leadLoading, setLeadLoading] = useState(false);
+
+  useEffect(() => {
+    void api
+      .trackPageView(`${window.location.pathname}${window.location.search}`, document.referrer || null, 'app')
+      .catch(() => undefined);
+    const token = shareTokenFromLocation();
+    if (!token) return;
+    setLoading(true);
+    api
+      .getPublicScan(token)
+      .then((data) => setResult(data))
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   function handleSubmit(event: FormEvent): void {
     event.preventDefault();
     const value = url.trim();
     if (!value) return;
     setError(null);
+    setCopied(false);
+    setLeadSent(false);
     setLoading(true);
     void api
       .publicScan(value)
-      .then((data) => setResult(data))
+      .then((data) => {
+        setResult(data);
+        setShareToken(data.shareToken);
+        setUrl('');
+        window.history.replaceState({}, '', `/scan/${data.shareToken}`);
+      })
       .catch((err) => {
         setResult(null);
         setError(err instanceof Error ? err.message : String(err));
       })
       .finally(() => setLoading(false));
+  }
+
+  function handleCopyShareLink(): void {
+    if (!shareToken) return;
+    const link = `${window.location.origin}/scan/${shareToken}`;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(link)
+        .then(() => setCopied(true))
+        .catch(() => undefined);
+    }
+  }
+
+  function handleLeadSubmit(event: FormEvent): void {
+    event.preventDefault();
+    if (!shareToken) return;
+    setLeadLoading(true);
+    void api
+      .submitPublicScanLead(shareToken, leadEmail.trim())
+      .then(() => setLeadSent(true))
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setLeadLoading(false));
   }
 
   return (
@@ -135,6 +190,22 @@ export default function PublicScanPage() {
                   ))}
                 </p>
               )}
+              {shareToken && (
+                <div className="row scan-share">
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={handleCopyShareLink}
+                  >
+                    Copy share link
+                  </button>
+                  {copied && (
+                    <span className="muted small" role="status">
+                      Link copied.
+                    </span>
+                  )}
+                </div>
+              )}
             </section>
 
             <section className="panel">
@@ -185,6 +256,39 @@ export default function PublicScanPage() {
                 <p className="muted small">
                   Showing the first {result.issues.length} issues.
                 </p>
+              )}
+            </section>
+
+            <section className="panel scan-lead-panel">
+              <p className="kicker">Want to fix these?</p>
+              <h2>Save this scan and get a follow-up</h2>
+              <p className="muted small">
+                Leave your email and we will follow up about AccessPatch and fixing these
+                findings. No spam.
+              </p>
+              {leadSent ? (
+                <div className="alert alert-info" role="status">
+                  Thanks — we saved your email and this scan link.
+                </div>
+              ) : (
+                <form onSubmit={handleLeadSubmit} className="row scan-form">
+                  <label htmlFor="scan-lead-email">Email</label>
+                  <input
+                    id="scan-lead-email"
+                    type="email"
+                    value={leadEmail}
+                    onChange={(event) => setLeadEmail(event.target.value)}
+                    placeholder="you@company.com"
+                    required
+                  />
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={leadLoading || !shareToken}
+                  >
+                    {leadLoading ? 'Saving…' : 'Save email'}
+                  </button>
+                </form>
               )}
             </section>
 

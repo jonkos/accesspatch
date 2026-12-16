@@ -662,6 +662,14 @@ tr:last-child td {
   margin: 14px 0 0;
 }
 
+.scan-share {
+  margin: 16px 0 0;
+}
+
+.scan-lead-panel .alert {
+  margin: 14px 0 0;
+}
+
 .scan-cta .row {
   margin: 16px 0 0;
 }
