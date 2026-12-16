@@ -39,8 +39,9 @@ AccessPatch does the fixing in your repository:
   SSRF-safe URL validation and redirect checks, shareable result links and
   optional email capture
 - **First-party usage analytics**: anonymous pageview beacon on the site,
-  per-IP rate limits on every public endpoint, and an admin stats endpoint
-  (`GET /api/admin/analytics`) covering scans, pageviews, leads and top pages
+  per-IP rate limits on every public endpoint, an admin stats endpoint
+  (`GET /api/admin/analytics`) covering scans, pageviews, leads and top pages,
+  and an **Admin overview** panel at `/admin` for admin-token sessions
 - **SEO / use-case guide pages** in `apps/site`: free checker, EAA for
   ecommerce, accessiBe alternative and scanner alternative, with sitemap and
   robots.txt
@@ -267,6 +268,8 @@ docs/MCP.md        MCP server and client configuration
 - **v1.16** — growth package: shareable public scan links, lead email capture,
   first-party site analytics and admin stats, per-IP limits on every public
   endpoint, SEO guide pages with sitemap/robots (done)
+- **v1.17** — admin overview: `/admin` dashboard panel for admin-token sessions
+  with usage totals, top hosts/pages, active days and recent scan leads (done)
 
 ## License
 

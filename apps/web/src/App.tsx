@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, getToken, setToken, UnauthorizedError } from './api';
+import AdminPanel from './Admin';
 import PublicScanPage from './PublicScan';
 import type {
+  AdminAnalytics,
   AuditEvent,
   IssueRecord,
   Project,
@@ -132,6 +134,12 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [authRequired, setAuthRequired] = useState(false);
+  const [authKind, setAuthKind] = useState<'user' | 'admin' | 'open' | null>(null);
+  const [view, setView] = useState<'projects' | 'admin'>(() =>
+    window.location.pathname === '/admin' ? 'admin' : 'projects',
+  );
+  const [adminDays, setAdminDays] = useState(30);
+  const [adminAnalytics, setAdminAnalytics] = useState<AdminAnalytics | null>(null);
   const [showTokenForm, setShowTokenForm] = useState(false);
   const [tokenInput, setTokenInput] = useState(getToken() ?? '');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -169,6 +177,8 @@ export default function App() {
       const list = await api.listProjects();
       setProjects(list);
       setAuthRequired(false);
+      const me = await api.getMe();
+      setAuthKind(me.kind === 'admin' || me.kind === 'open' ? me.kind : 'user');
     });
   }
 
@@ -177,6 +187,15 @@ export default function App() {
     void loadProjects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (view !== 'admin') return;
+    if (authKind !== 'admin' && authKind !== 'open') return;
+    void guard(async () => {
+      setAdminAnalytics(await api.getAdminAnalytics(adminDays));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, authKind, adminDays]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -644,7 +663,17 @@ export default function App() {
     setTokenInput('');
     setShowTokenForm(false);
     setAuthRequired(false);
+    setAuthKind(null);
     void loadProjects();
+  }
+
+  function openAdmin(): void {
+    setView('admin');
+    setShowAccount(false);
+    setShowTokenForm(false);
+    if (window.location.pathname !== '/admin') {
+      window.history.replaceState({}, '', '/admin');
+    }
   }
 
   function handleEmailAuth(event: FormEvent): void {
@@ -734,6 +763,10 @@ export default function App() {
         setFixes([]);
         setReports([]);
         setAuthRequired(true);
+        setAuthKind(null);
+        setView('projects');
+        setAdminAnalytics(null);
+        if (window.location.pathname === '/admin') window.history.replaceState({}, '', '/');
         setShowAccount(false);
         setAccountEmail('');
         setAccountName('');
@@ -747,6 +780,9 @@ export default function App() {
   }
 
   function resetToProjects(): void {
+    setView('projects');
+    setAdminAnalytics(null);
+    if (window.location.pathname === '/admin') window.history.replaceState({}, '', '/');
     setProject(null);
     setTarget(null);
     setMembers([]);
@@ -783,6 +819,16 @@ export default function App() {
               {project ? project.name : 'Projects'}
               {target ? ` / ${target.name}` : ''}
             </span>
+            {authKind === 'admin' || authKind === 'open' ? (
+              <button
+                type="button"
+                className={`btn btn-sm ${view === 'admin' ? 'btn-primary' : 'btn-ghost'}`}
+                onClick={openAdmin}
+                aria-pressed={view === 'admin'}
+              >
+                Admin
+              </button>
+            ) : null}
             <button
               type="button"
               className="btn btn-ghost btn-sm"
@@ -836,8 +882,18 @@ export default function App() {
             <h2>Account</h2>
             {!accountEmail ? (
               <p className="muted">
-                Account settings are available for email user sessions. The admin token is
-                managed with <code>ACCESS_PATCH_TOKEN</code>.
+                {authKind === 'admin' || authKind === 'open' ? (
+                  <>
+                    Signed in with the admin token. Open <strong>Admin</strong> in the header
+                    for public scan and site analytics. The token is managed with{' '}
+                    <code>ACCESS_PATCH_TOKEN</code>.
+                  </>
+                ) : (
+                  <>
+                    Account settings are available for email user sessions. The admin token
+                    is managed with <code>ACCESS_PATCH_TOKEN</code>.
+                  </>
+                )}
               </p>
             ) : (
               <>
@@ -1091,6 +1147,27 @@ export default function App() {
               Self-host token instead: use the <strong>API token</strong> button above.
             </p>
           </section>
+        ) : view === 'admin' ? (
+          authKind === 'admin' || authKind === 'open' ? (
+            <AdminPanel
+              analytics={adminAnalytics}
+              days={adminDays}
+              loading={loading}
+              onDaysChange={setAdminDays}
+              onBack={resetToProjects}
+            />
+          ) : (
+            <section className="panel">
+              <h1>Admin access required</h1>
+              <p>
+                Sign in with the admin token to view usage analytics. Use the API token
+                button in the header to enter it.
+              </p>
+              <button type="button" className="btn btn-primary" onClick={resetToProjects}>
+                Back to projects
+              </button>
+            </section>
+          )
         ) : target ? (
           <TargetView
             target={target}

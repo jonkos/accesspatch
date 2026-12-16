@@ -1,4 +1,5 @@
 import type {
+  AdminAnalytics,
   AuditEvent,
   FixRecord,
   IssueRecord,
@@ -123,6 +124,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword }),
     }),
+  getAdminAnalytics: (days = 30) =>
+    request<AdminAnalytics>(`/api/admin/analytics?days=${days}`),
   listProjects: () => request<Project[]>('/api/projects'),
   createProject: (name: string) =>
     request<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ name }) }),

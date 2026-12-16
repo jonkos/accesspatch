@@ -190,6 +190,8 @@ Later add-ons: human audit / VPAT pack.
 - **v1.16** — growth package: shareable public scan results, lead email
   capture, first-party site analytics with admin stats, per-IP rate limits on
   all public endpoints, SEO guide pages with sitemap and robots.txt (done)
+- **v1.17** — admin overview panel at `/admin` for admin-token sessions:
+  usage totals, top hosts/pages, active days and recent scan leads (done)
 
 ## 11. Non-goals
 

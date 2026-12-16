@@ -57,6 +57,22 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('button', { name: 'Create project', exact: true }).click();
       await page.getByRole('button', { name: 'E2E project', exact: true }).waitFor();
       expect(await page.textContent('body')).toContain('E2E project');
+
+      const adminButton = page.getByRole('button', { name: 'Admin', exact: true });
+      await adminButton.waitFor();
+      await adminButton.click();
+      await page.getByRole('heading', { name: 'Admin overview', exact: true }).waitFor();
+      const totals = page.getByRole('region', { name: 'Usage totals' });
+      await totals.getByText('Public scans', { exact: true }).waitFor();
+      await totals.getByText('Pageviews', { exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Recent leads', exact: true }).waitFor();
+      await page.getByRole('button', { name: '7 days', exact: true }).click();
+      await page.getByText(/Last 7 days/).waitFor();
+      expect(new URL(page.url()).pathname).toBe('/admin');
+
+      await page.getByRole('button', { name: 'Back to projects', exact: true }).click();
+      await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+      expect(new URL(page.url()).pathname).toBe('/');
     } finally {
       await browser.close();
     }
@@ -78,6 +94,7 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('button', { name: 'Create account', exact: true }).click();
 
       await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+      expect(await page.getByRole('button', { name: 'Admin', exact: true }).count()).toBe(0);
       await page.getByLabel('Project name').fill('Account project');
       await page.getByRole('button', { name: 'Create project', exact: true }).click();
       await page.getByRole('button', { name: 'Account project', exact: true }).waitFor();

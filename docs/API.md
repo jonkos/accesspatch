@@ -106,7 +106,8 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
   (no sign-in required); the token route reloads a shared result.
 - `GET /api/admin/analytics?days=30` — admin/open only; returns totals (scans,
   pageviews, leads, conversion rate), per-day counts, top hosts, top pages and
-  recent leads for the last 1–365 days (default 30).
+  recent leads for the last 1–365 days (default 30). In the dashboard, admin
+  token sessions see this at `/admin` (the **Admin** button in the header).
 
 All public endpoints are rate-limited per IP (in-memory, per-process).
 

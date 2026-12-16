@@ -139,3 +139,18 @@ export interface ReportRecord {
   shareToken: string | null;
   createdAt: string;
 }
+
+export interface AdminAnalytics {
+  days: number;
+  since: string;
+  totals: {
+    scans: number;
+    pageviews: number;
+    leads: number;
+    conversionRate: number;
+  };
+  byDay: Array<{ day: string; scans: number; pageviews: number }>;
+  topHosts: Array<{ hostname: string; count: number }>;
+  topPages: Array<{ path: string; count: number }>;
+  recentLeads: Array<{ email: string | null; url: string; createdAt: string }>;
+}

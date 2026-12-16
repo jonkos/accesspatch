@@ -168,3 +168,12 @@ hosted SaaS-ready).
 4. [x] SEO guide pages (free checker, EAA ecommerce, accessiBe and scanner
        alternatives), sitemap and robots.txt, site status update
 5. [x] Store migration, tests, docs, build
+
+## v1.17 — admin overview
+
+1. [x] Detect admin/open sessions in the dashboard and show an **Admin** button
+2. [x] `/admin` panel with usage totals, date range (7/30/90 days), top hosts,
+       top pages, active days and recent scan leads
+3. [x] Direct `/admin` route handling, back-to-projects flow and user-session
+       denial
+4. [x] e2e coverage, docs/site update, build and deploy
