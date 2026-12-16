@@ -112,6 +112,16 @@ describe('Plans and billing', () => {
     const upgraded = (await repo.getProject(project.id))!;
     expect(upgraded.plan).toBe('pro');
     expect(upgraded.stripeSubscriptionId).toBe('sub_1');
+    const upgradeEvents = await repo.listAuditEvents(project.id);
+    expect(
+      upgradeEvents.some(
+        (event) =>
+          event.action === 'plan.changed' &&
+          event.actorType === 'system' &&
+          event.metadata?.from === 'free' &&
+          event.metadata?.to === 'pro',
+      ),
+    ).toBe(true);
 
     const portal = await app.inject({
       method: 'POST',
@@ -211,5 +221,14 @@ describe('Plans and billing', () => {
     });
     expect(webhook.statusCode).toBe(200);
     expect((await repo.getProject(project.id))?.plan).toBe('free');
+    const events = await repo.listAuditEvents(project.id);
+    expect(
+      events.some(
+        (event) =>
+          event.action === 'plan.changed' &&
+          event.metadata?.from === 'agency' &&
+          event.metadata?.to === 'free',
+      ),
+    ).toBe(true);
   });
 });

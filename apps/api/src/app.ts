@@ -8,7 +8,7 @@ import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
-import type { Repository } from '@accesspatch/store';
+import type { AuditActorType, Repository } from '@accesspatch/store';
 import type { IssueStatus } from '@accesspatch/store';
 import { generateReport } from '@accesspatch/report';
 import {
@@ -214,6 +214,57 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     reply.header('retry-after', String(result.retryAfterSeconds ?? 60));
     reply.code(429).send({ error: 'Too many attempts. Try again later.' });
     return true;
+  }
+
+  function auditActor(auth: AuthContext | undefined): {
+    actorType: AuditActorType;
+    actorId: string | null;
+    actorEmail: string | null;
+  } {
+    if (auth?.kind === 'user') {
+      return { actorType: 'user', actorId: auth.userId, actorEmail: auth.email };
+    }
+    if (auth?.kind === 'admin') {
+      return { actorType: 'admin', actorId: null, actorEmail: null };
+    }
+    return { actorType: 'system', actorId: null, actorEmail: null };
+  }
+
+  async function recordAudit(
+    request: FastifyRequest,
+    projectId: string,
+    action: string,
+    entityType: string | null = null,
+    entityId: string | null = null,
+    metadata: Record<string, unknown> | null = null,
+  ): Promise<void> {
+    await repo.createAuditEvent({
+      projectId,
+      ...auditActor(request.auth),
+      action,
+      entityType,
+      entityId,
+      metadata,
+    });
+  }
+
+  async function recordSystemAudit(
+    projectId: string,
+    action: string,
+    entityType: string | null = null,
+    entityId: string | null = null,
+    metadata: Record<string, unknown> | null = null,
+  ): Promise<void> {
+    await repo.createAuditEvent({
+      projectId,
+      actorType: 'system',
+      actorId: null,
+      actorEmail: null,
+      action,
+      entityType,
+      entityId,
+      metadata,
+    });
   }
 
   // Keep the raw body so GitHub webhook signatures can be verified.
@@ -491,6 +542,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (request.auth?.kind === 'user') {
       await repo.addProjectMember(project.id, request.auth.userId, 'owner');
     }
+    await recordAudit(request, project.id, 'project.created', 'project', project.id, {
+      name: project.name,
+    });
     return reply.code(201).send(project);
   });
 
@@ -512,6 +566,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       const denied = await checkAccess(request, reply, existing.id, 'admin');
       if (denied) return;
       const project = await repo.updateProject(existing.id, parsed.data);
+      if (project) {
+        await recordAudit(request, project.id, 'project.updated', 'project', project.id, {
+          fields: Object.keys(parsed.data),
+          brandName: project.brandName,
+          brandColor: project.brandColor,
+        });
+      }
       return project;
     },
   );
@@ -547,6 +608,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       const user = await repo.getUserByEmail(email);
       if (!user) return reply.code(404).send({ error: 'No user with that email' });
       const member = await repo.addProjectMember(project.id, user.id, parsed.data.role);
+      await recordAudit(request, project.id, 'member.added', 'user', user.id, {
+        email: user.email,
+        role: member.role,
+      });
       return reply.code(201).send(member);
     },
   );
@@ -573,6 +638,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         request.params.userId,
         parsed.data.role,
       );
+      if (member) {
+        await recordAudit(request, project.id, 'member.updated', 'user', member.userId, {
+          email: member.email,
+          role: member.role,
+        });
+      }
       return member;
     },
   );
@@ -593,6 +664,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         }
       }
       await repo.removeProjectMember(project.id, request.params.userId);
+      await recordAudit(request, project.id, 'member.removed', 'user', targetMember.userId, {
+        email: targetMember.email,
+        role: targetMember.role,
+      });
       return reply.code(204).send();
     },
   );
@@ -611,6 +686,23 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       scans24h: { used: scans24h, limit: scanLimit(project.plan) },
     };
   });
+
+  app.get<{ Params: { id: string }; Querystring: { limit?: string; offset?: string } }>(
+    '/api/projects/:id/audit',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'read');
+      if (denied) return;
+      const limitRaw = Number(request.query.limit ?? 50);
+      const offsetRaw = Number(request.query.offset ?? 0);
+      const limit = Number.isFinite(limitRaw)
+        ? Math.min(Math.max(Math.trunc(limitRaw), 1), 100)
+        : 50;
+      const offset = Number.isFinite(offsetRaw) ? Math.max(Math.trunc(offsetRaw), 0) : 0;
+      return repo.listAuditEvents(project.id, { limit, offset });
+    },
+  );
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/targets', async (request, reply) => {
     const project = await repo.getProject(request.params.id);
@@ -656,6 +748,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         branch: parsed.data.branch,
         schedule,
       });
+      await recordAudit(request, project.id, 'target.created', 'target', target.id, {
+        name: target.name,
+        url: target.url,
+        schedule: target.schedule,
+      });
       return reply.code(201).send(target);
     },
   );
@@ -690,6 +787,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       }
 
       const target = await repo.updateTarget(request.params.id, parsed.data);
+      if (target) {
+        await recordAudit(request, existing.projectId, 'target.updated', 'target', target.id, {
+          fields: Object.keys(parsed.data),
+          schedule: target.schedule,
+        });
+      }
       return target;
     },
   );
@@ -700,6 +803,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const denied = await checkAccess(request, reply, existing.projectId, 'write');
     if (denied) return;
     await repo.deleteTarget(existing.id);
+    await recordAudit(request, existing.projectId, 'target.deleted', 'target', existing.id, {
+      name: existing.name,
+      url: existing.url,
+    });
     return reply.code(204).send();
   });
 
@@ -727,6 +834,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         repo,
         target,
         render: options.render ?? false,
+        actor: auditActor(request.auth),
       });
       return { scan: result.scan, counts: result.counts };
     } catch (err) {
@@ -805,6 +913,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         html,
         shareToken: randomUUID().replace(/-/g, ''),
       });
+      await recordAudit(request, target.projectId, 'report.created', 'report', report.id, {
+        standard,
+        targetId: target.id,
+      });
       return reply.code(201).send(report);
     },
   );
@@ -839,6 +951,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const denied = await checkAccess(request, reply, target.projectId, 'write');
     if (denied) return;
     const fix = await repo.createFix({ issueId: issue.id, ruleId: issue.ruleId });
+    await recordAudit(request, target.projectId, 'fix.created', 'fix', fix.id, {
+      ruleId: fix.ruleId,
+      issueId: issue.id,
+      targetId: target.id,
+    });
     return reply.code(201).send(fix);
   });
 
@@ -870,6 +987,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       const denied = await checkAccess(request, reply, target.projectId, 'write');
       if (denied) return;
       const fix = await repo.updateFix(existing.id, parsed.data);
+      if (fix) {
+        await recordAudit(request, target.projectId, 'fix.updated', 'fix', fix.id, {
+          status: fix.status,
+          prUrl: fix.prUrl,
+        });
+      }
       return fix;
     },
   );
@@ -999,6 +1122,11 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           });
           fixesRecorded += 1;
         }
+        await recordAudit(request, target.projectId, 'pull_request.opened', 'target', target.id, {
+          url: result.url,
+          branch: result.branch,
+          fixesRecorded,
+        });
 
         return {
           pullRequest: { url: result.url, number: result.number, branch: result.branch },
@@ -1079,6 +1207,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         }
 
         const fixesRecorded = await recordAppliedFixes(repo, target.id);
+        await recordAudit(request, target.projectId, 'wordpress.applied', 'target', target.id, {
+          applied: result.changes.length,
+          fixesRecorded,
+        });
         return { applied: result.changes.length, pages: result.changes, fixesRecorded };
       } catch (err) {
         return reply
@@ -1112,6 +1244,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         }
 
         const fixesRecorded = await recordAppliedFixes(repo, target.id);
+        await recordAudit(request, target.projectId, 'shopify.applied', 'target', target.id, {
+          applied: result.changes.length,
+          fixesRecorded,
+        });
         return { applied: result.changes.length, pages: result.changes, fixesRecorded };
       } catch (err) {
         return reply
@@ -1215,11 +1351,20 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
     try {
       if (event.type === 'checkout.session.completed' && projectId && isPaidPlan(plan)) {
+        const before = await repo.getProject(projectId);
         await repo.updateProject(projectId, {
           plan,
           stripeCustomerId: object.customer ?? null,
           stripeSubscriptionId: object.subscription ?? null,
         });
+        if (before && before.plan !== plan) {
+          await recordSystemAudit(projectId, 'plan.changed', 'project', projectId, {
+            from: before.plan,
+            to: plan,
+            source: 'stripe',
+            event: event.type,
+          });
+        }
       } else if (
         event.type === 'customer.subscription.deleted' ||
         event.type === 'customer.subscription.updated'
@@ -1231,11 +1376,20 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
             : isPaidPlan(plan)
               ? plan
               : 'pro';
-        if (projectId) {
-          await repo.updateProject(projectId, { plan: nextPlan });
-        } else if (object.id) {
-          const project = await repo.getProjectByStripeSubscriptionId(object.id);
-          if (project) await repo.updateProject(project.id, { plan: nextPlan });
+        let targetProject = projectId ? await repo.getProject(projectId) : null;
+        if (!targetProject && object.id) {
+          targetProject = await repo.getProjectByStripeSubscriptionId(object.id);
+        }
+        if (targetProject) {
+          await repo.updateProject(targetProject.id, { plan: nextPlan });
+          if (targetProject.plan !== nextPlan) {
+            await recordSystemAudit(targetProject.id, 'plan.changed', 'project', targetProject.id, {
+              from: targetProject.plan,
+              to: nextPlan,
+              source: 'stripe',
+              event: event.type,
+            });
+          }
         }
       }
       return { received: true };

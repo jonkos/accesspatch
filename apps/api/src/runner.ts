@@ -1,12 +1,25 @@
 import { scanHtml } from '@accesspatch/core';
 import { scanUrl } from '@accesspatch/scanner';
 import type { Issue } from '@accesspatch/core';
-import type { Repository, Scan, ScanMergeCounts, Target } from '@accesspatch/store';
+import type {
+  AuditActorType,
+  Repository,
+  Scan,
+  ScanMergeCounts,
+  Target,
+} from '@accesspatch/store';
+
+export interface ScanActor {
+  actorType: AuditActorType;
+  actorId?: string | null;
+  actorEmail?: string | null;
+}
 
 export interface RunScanOptions {
   repo: Repository;
   target: Target;
   render?: boolean;
+  actor?: ScanActor;
 }
 
 export interface RunScanResult {
@@ -17,6 +30,7 @@ export interface RunScanResult {
 
 export async function runScan(options: RunScanOptions): Promise<RunScanResult> {
   const { repo, target, render = false } = options;
+  const actor = options.actor ?? { actorType: 'system' as const };
   const created = await repo.createScan(target.id);
   await repo.updateScan(created.id, { status: 'running' });
 
@@ -43,13 +57,41 @@ export async function runScan(options: RunScanOptions): Promise<RunScanResult> {
       finishedAt: new Date().toISOString(),
     })) as Scan;
 
+    await repo.createAuditEvent({
+      projectId: target.projectId,
+      ...actor,
+      action: 'scan.completed',
+      entityType: 'scan',
+      entityId: scan.id,
+      metadata: {
+        targetId: target.id,
+        targetName: target.name,
+        issues: issues.length,
+        created: counts.created,
+        updated: counts.updated,
+        fixed: counts.fixed,
+        regressed: counts.regressed,
+      },
+    });
+
     return { scan, counts, issues };
   } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
     await repo.updateScan(created.id, {
       status: 'failed',
-      error: err instanceof Error ? err.message : String(err),
+      error: message,
       finishedAt: new Date().toISOString(),
     });
+    await repo
+      .createAuditEvent({
+        projectId: target.projectId,
+        ...actor,
+        action: 'scan.failed',
+        entityType: 'scan',
+        entityId: created.id,
+        metadata: { targetId: target.id, targetName: target.name, error: message },
+      })
+      .catch(() => undefined);
     throw err;
   }
 }
