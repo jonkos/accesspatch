@@ -139,6 +139,15 @@ button:focus-visible,
   border-bottom-color: var(--ink);
 }
 
+.nav-links a.nav-scan {
+  color: var(--clay);
+  font-weight: 700;
+}
+
+.nav-links a.nav-scan:hover {
+  border-bottom-color: var(--clay);
+}
+
 .nav-links a.nav-github {
   color: var(--blue-deep);
   font-weight: 700;
@@ -282,6 +291,39 @@ button:focus-visible,
   font-size: 0.88rem;
   font-weight: 600;
   text-align: right;
+}
+
+/* Free scan callout */
+.scan-band {
+  border-top: 1px solid var(--line);
+  background: var(--paper-3);
+  padding: 42px 0;
+}
+
+.scan-band-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 18px 40px;
+}
+
+.scan-band .eyebrow {
+  margin-bottom: 10px;
+}
+
+.scan-band h2 {
+  margin: 0 0 6px;
+  font-size: clamp(1.45rem, 2.4vw, 1.9rem);
+}
+
+.scan-band p:not(.eyebrow) {
+  max-width: 58ch;
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+.scan-band .btn {
+  white-space: nowrap;
 }
 
 /* Showcase */
@@ -747,6 +789,15 @@ button:focus-visible,
   .showcase-head {
     grid-template-columns: 1fr;
     gap: 14px;
+  }
+
+  .scan-band-inner {
+    grid-template-columns: 1fr;
+    align-items: start;
+  }
+
+  .scan-band {
+    padding: 34px 0;
   }
 
   .features {

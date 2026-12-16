@@ -6,6 +6,8 @@ AccessPatch finds WCAG 2.2 AA issues on your site, opens pull requests that fix
 them in your source code, keeps monitoring for regressions, and produces dated
 compliance evidence (EAA / EN 301 549 / ADA).
 
+**Live demo:** [free public scan](https://accesspatch.sliplane.app/scan) · [dashboard](https://accesspatch.sliplane.app/)
+
 > Self-host the whole application with Docker Compose — API, worker, Postgres
 > and dashboard — or run pieces locally. See [docs/SPEC.md](docs/SPEC.md) for
 > the product specification.
