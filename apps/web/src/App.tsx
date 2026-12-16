@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, getToken, setToken, UnauthorizedError } from './api';
+import PublicScanPage from './PublicScan';
 import type {
   AuditEvent,
   IssueRecord,
@@ -167,6 +168,7 @@ export default function App() {
   }
 
   useEffect(() => {
+    if (window.location.pathname.replace(/\/+$/, '') === '/scan') return;
     void loadProjects();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -753,6 +755,10 @@ export default function App() {
     setReports([]);
     setNotice(null);
     void loadProjects();
+  }
+
+  if (window.location.pathname.replace(/\/+$/, '') === '/scan') {
+    return <PublicScanPage />;
   }
 
   return (

@@ -109,6 +109,26 @@ export interface FixRecord {
   createdAt: string;
 }
 
+export interface PublicScanIssue {
+  ruleId: string;
+  wcag: string;
+  severity: 'critical' | 'serious' | 'moderate' | 'minor';
+  message: string;
+  target: string;
+  fixable: boolean;
+}
+
+export interface PublicScanResult {
+  url: string;
+  scannedAt: string;
+  totalIssues: number;
+  fixableIssues: number;
+  bySeverity: Record<'critical' | 'serious' | 'moderate' | 'minor', number>;
+  issues: PublicScanIssue[];
+  truncated: boolean;
+  fixes: string[];
+}
+
 export interface ReportRecord {
   id: string;
   projectId: string;

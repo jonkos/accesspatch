@@ -557,6 +557,115 @@ tr:last-child td {
   color: #991b1b;
 }
 
+/* Public scan page */
+.scan-main {
+  max-width: 920px;
+}
+
+.scan-head h1 {
+  max-width: 22ch;
+}
+
+.scan-form {
+  align-items: stretch;
+  margin-bottom: 8px;
+}
+
+.scan-form label {
+  width: 100%;
+  margin-bottom: -2px;
+}
+
+.scan-form input {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.scan-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.scan-list li {
+  position: relative;
+  padding-left: 18px;
+  color: var(--muted);
+}
+
+.scan-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--clay);
+}
+
+.scan-summary-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.scan-url {
+  margin: 0 0 4px;
+  font-size: 1.25rem;
+  word-break: break-word;
+}
+
+.scan-stats {
+  display: flex;
+  gap: 22px;
+}
+
+.scan-stats > div {
+  display: grid;
+  justify-items: end;
+}
+
+.stat-num {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--accent-dark);
+}
+
+.stat-label {
+  margin-top: 3px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.scan-severities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.scan-fixes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 14px 0 0;
+}
+
+.scan-cta .row {
+  margin: 16px 0 0;
+}
+
 @media (max-width: 760px) {
   .onboarding-steps {
     grid-template-columns: 1fr;

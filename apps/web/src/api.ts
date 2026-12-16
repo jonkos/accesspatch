@@ -5,6 +5,7 @@ import type {
   Project,
   ProjectInvite,
   ProjectMember,
+  PublicScanResult,
   ReportRecord,
   Scan,
   SessionInfo,
@@ -65,6 +66,11 @@ async function downloadFile(path: string): Promise<Blob> {
 }
 
 export const api = {
+  publicScan: (url: string) =>
+    request<PublicScanResult>('/api/public/scan', {
+      method: 'POST',
+      body: JSON.stringify({ url }),
+    }),
   register: (email: string, password: string, name?: string) =>
     request<{ user: { id: string; email: string; name: string | null }; token: string }>(
       '/api/auth/register',

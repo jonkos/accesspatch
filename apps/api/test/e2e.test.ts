@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { createServer } from 'node:http';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
@@ -22,6 +23,7 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       token: 'secret',
       webDir,
       publicUrl: 'http://127.0.0.1',
+      publicScan: { allowPrivateUrls: true },
       mailer: {
         send: async (message) => {
           sent.push(message);
@@ -168,6 +170,35 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       ).toBe('editor');
     } finally {
       await browser.close();
+    }
+  }, 60000);
+
+  it('runs a public scan from the /scan page without signing in', async () => {
+    const server = createServer((_request, response) => {
+      response.writeHead(200, { 'content-type': 'text/html' });
+      response.end(
+        '<!doctype html><html lang="en"><head><title>Public scan e2e</title></head><body><main><h1>Hello</h1><img src="a.png"></main></body></html>',
+      );
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('No scan server address');
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.goto(`${baseUrl}/scan`, { waitUntil: 'load' });
+      await page
+        .getByRole('heading', { name: 'Scan a page for accessibility issues', exact: true })
+        .waitFor();
+      await page.getByLabel('Page URL').fill(`http://127.0.0.1:${address.port}/`);
+      await page.getByRole('button', { name: 'Scan page', exact: true }).click();
+      await page.getByRole('heading', { name: 'Issues', exact: true }).waitFor();
+      await page.getByText('image-alt', { exact: true }).waitFor();
+      await page.getByText(/Fixers available:/).waitFor();
+      await page.getByRole('link', { name: 'Sign in / create account', exact: true }).waitFor();
+    } finally {
+      await browser.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   }, 60000);
 
