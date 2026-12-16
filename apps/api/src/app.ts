@@ -6,6 +6,12 @@ import { z } from 'zod';
 import type { Repository } from '@accesspatch/store';
 import type { IssueStatus } from '@accesspatch/store';
 import { generateReport } from '@accesspatch/report';
+import {
+  createOctokitClient,
+  openFixPullRequest,
+  verifyWebhookSignature,
+  type GitHubClient,
+} from '@accesspatch/github';
 import { runScan } from './runner.js';
 
 export interface AppOptions {
@@ -14,6 +20,9 @@ export interface AppOptions {
   render?: boolean;
   webDir?: string | null;
   logger?: boolean;
+  githubToken?: string;
+  githubClient?: GitHubClient;
+  githubWebhookSecret?: string;
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -46,6 +55,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
   const { repo } = options;
 
+  // Keep the raw body so GitHub webhook signatures can be verified.
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
+    const raw = typeof body === 'string' ? body : body.toString('utf8');
+    (request as unknown as { rawBody?: string }).rawBody = raw;
+    if (!raw) {
+      done(null, {});
+      return;
+    }
+    try {
+      done(null, JSON.parse(raw));
+    } catch (err) {
+      done(err as Error, undefined);
+    }
+  });
+
   await app.register(cors, { origin: true });
 
   const token = options.token;
@@ -53,6 +77,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (!token) return;
     if (!request.url.startsWith('/api/')) return;
     if (request.url.startsWith('/api/health')) return;
+    if (request.url.startsWith('/api/github/webhook')) return;
 
     const auth = request.headers.authorization;
     const bearer = auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : undefined;
@@ -265,6 +290,107 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const report = await repo.getReport(request.params.id);
     if (!report) return reply.code(404).send({ error: 'Report not found' });
     return reply.type('text/html').send(report.html);
+  });
+
+  // GitHub
+  app.post<{ Params: { id: string } }>(
+    '/api/targets/:id/pull-request',
+    async (request, reply) => {
+      const target = await repo.getTarget(request.params.id);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+      if (!target.repoOwner || !target.repoName) {
+        return reply.code(400).send({ error: 'Target has no GitHub repository configured' });
+      }
+
+      const client =
+        options.githubClient ??
+        (options.githubToken ? createOctokitClient(options.githubToken) : null);
+      if (!client) {
+        return reply
+          .code(400)
+          .send({ error: 'GitHub is not configured (set GITHUB_TOKEN or pass a client)' });
+      }
+
+      try {
+        const branchName = `accesspatch/fixes-${Date.now().toString(36)}`;
+        const result = await openFixPullRequest(client, {
+          owner: target.repoOwner,
+          repo: target.repoName,
+          baseBranch: target.branch ?? 'main',
+          branchName,
+        });
+        if (!result) {
+          return { pullRequest: null, message: 'No fixable HTML files found.' };
+        }
+
+        const issues = await repo.listIssues(target.id, 'open');
+        const existing = await repo.listFixes(target.id);
+        const alreadyRecorded = new Set(existing.map((fix) => fix.issueId));
+        let fixesRecorded = 0;
+        for (const issue of issues) {
+          if (!issue.fixable || alreadyRecorded.has(issue.id)) continue;
+          await repo.createFix({
+            issueId: issue.id,
+            ruleId: issue.ruleId,
+            status: 'pr_opened',
+            prUrl: result.url,
+          });
+          fixesRecorded += 1;
+        }
+
+        return {
+          pullRequest: { url: result.url, number: result.number, branch: result.branch },
+          changes: result.changes.map((change) => ({
+            path: change.path,
+            applied: change.applied,
+          })),
+          fixesRecorded,
+        };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send({ error: err instanceof Error ? err.message : 'GitHub request failed' });
+      }
+    },
+  );
+
+  app.post('/api/github/webhook', async (request, reply) => {
+    const secret = options.githubWebhookSecret;
+    if (!secret) return reply.code(400).send({ error: 'Webhook secret is not configured' });
+
+    const raw = (request as unknown as { rawBody?: string }).rawBody;
+    const header = request.headers['x-hub-signature-256'];
+    const signature = typeof header === 'string' ? header : undefined;
+    if (!raw || !verifyWebhookSignature(raw, signature, secret)) {
+      return reply.code(401).send({ error: 'Invalid signature' });
+    }
+
+    const event = request.headers['x-github-event'];
+    if (event === 'ping') return { ok: true };
+
+    if (event === 'push') {
+      const payload = (request.body ?? {}) as {
+        ref?: string;
+        repository?: { name?: string; owner?: { login?: string } };
+      };
+      const owner = payload.repository?.owner?.login;
+      const name = payload.repository?.name;
+      const branch = payload.ref?.replace('refs/heads/', '');
+      if (!owner || !name) return { ok: true, matched: 0 };
+
+      const targets = (await repo.listTargets()).filter(
+        (item) =>
+          item.repoOwner === owner &&
+          item.repoName === name &&
+          (!item.branch || item.branch === branch),
+      );
+      for (const item of targets) {
+        void runScan({ repo, target: item, render: options.render ?? false }).catch(() => {});
+      }
+      return { ok: true, matched: targets.length };
+    }
+
+    return { ok: true };
   });
 
   // Dashboard (built static site), when present.

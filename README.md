@@ -88,7 +88,12 @@ DATABASE_URL=postgresql://127.0.0.1/accesspatch_dev \
 Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
 (required for `/api/*` except health when set), `ACCESS_PATCH_RENDER=1` (use
 Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
-scheduler), `WEB_DIR` (built dashboard).
+scheduler), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
+pull requests), `GITHUB_WEBHOOK_SECRET` (verifies `POST /api/github/webhook`).
+
+`POST /api/targets/:id/pull-request` opens a pull request with the available
+source fixes for a target that has `repoOwner` and `repoName` set. GitHub push
+webhooks re-scan matching targets.
 
 ## Repo layout
 
@@ -97,6 +102,7 @@ packages/core     rule engine, rules, fixers (WCAG checks over parsed HTML)
 packages/scanner  Playwright + axe-core URL scanner
 packages/store    persistence: in-memory + Postgres repositories, migrations
 packages/report   WCAG/EAA/ADA HTML compliance report generator
+packages/github   GitHub REST client, PR-based fixes, webhook verification
 apps/api          Fastify API, scan runner, scheduler
 apps/web          React + Vite dashboard (served by the API)
 apps/cli          `accesspatch` command line tool

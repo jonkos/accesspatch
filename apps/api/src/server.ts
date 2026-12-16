@@ -21,6 +21,8 @@ async function main(): Promise<void> {
     render,
     webDir: process.env.WEB_DIR ?? defaultWebDir,
     logger: true,
+    githubToken: process.env.GITHUB_TOKEN,
+    githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;

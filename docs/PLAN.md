@@ -16,7 +16,7 @@ hosted SaaS-ready).
        results, schedule daily/weekly, regression history
 5. [x] Dashboard `apps/web` (React + Vite): projects, targets, scans, issues,
        fixes, reports
-6. [ ] GitHub integration: GitHub App / PR-based fixes for fixable rules
+6. [x] GitHub integration: GitHub App / PR-based fixes for fixable rules
        (Octokit), webhook, tests and docs
 7. [x] Compliance reports: HTML report mapped to WCAG 2.2 AA, EAA/EN 301 549
        and ADA

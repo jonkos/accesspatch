@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@accesspatch/core": "workspace:*",
+    "@accesspatch/github": "workspace:*",
     "@accesspatch/report": "workspace:*",
     "@accesspatch/scanner": "workspace:*",
     "@accesspatch/store": "workspace:*",
