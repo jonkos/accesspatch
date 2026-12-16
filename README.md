@@ -26,13 +26,15 @@ AccessPatch does the fixing in your repository:
 
 ## Features
 
-- Rule engine with a first set of WCAG rules:
-  `html-has-lang`, `document-title`, `image-alt`, `link-name`, `button-name`, `form-label`
+- Rule engine with WCAG rules: `html-has-lang`, `document-title`, `image-alt`,
+  `link-name`, `button-name`, `form-label`, `iframe-title`, `th-scope`, `skip-link`
 - **Playwright + axe-core URL scanner** (`packages/scanner`): renders pages in
   headless Chromium and runs axe-core, mapped to WCAG issues
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
   `fixHtmlLang` sets `lang` when an explicit language is provided;
-  `fixDocumentTitle` adds or fills `<title>`; `fixHtml` applies all available fixers
+  `fixDocumentTitle` adds or fills `<title>`; `fixIframeTitle` adds iframe titles;
+  `fixFormLabel` adds `aria-label` from placeholders; `fixTableHeaderScope` adds
+  `scope` to `<th>`; `fixSkipLink` inserts a skip link; `fixHtml` applies all fixers
 - `accesspatch scan <url|file> [--render] [--json]` CLI
 - `accesspatch fix <file|dir> [--write]` CLI
 - **English landing site** in `apps/site` (deployed to GitHub Pages)
@@ -48,6 +50,10 @@ AccessPatch does the fixing in your repository:
   served by the API from `apps/web/dist`
 - **Agency white-label**: per-project brand name and color on reports, plus
   public share links (`GET /share/reports/:token`)
+- **GitHub pull-request fixes**: token or GitHub App authentication, push
+  webhooks, and an **Open pull request** button in the dashboard
+- **WordPress integration** (`packages/wordpress`): apply fixers to pages through
+  the WordPress REST API (Application Password)
 - Unit tests
 
 ## Quick start
@@ -145,8 +151,8 @@ docs/SPEC.md      product and MVP specification
   GitHub PR fixes, landing site (done)
 - **v0.3** — continuous monitoring, compliance reports, white-label share
   links, self-host Docker Compose (done)
-- **v1.0** — agency white-label (done), more fix types and CMS integrations
-  (next)
+- **v1.0** — agency white-label, more fix types, GitHub App auth and WordPress
+  integration (done); Shopify integration next
 
 ## License
 

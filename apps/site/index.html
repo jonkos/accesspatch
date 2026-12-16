@@ -104,8 +104,9 @@
             <article class="card">
               <h3>Source-code fixes</h3>
               <p>
-                Rule-based fixers generate a patch for issues like missing image alt text.
-                Every change is a diff a human reviews and merges.
+                Rule-based fixers patch missing image alt text, iframe titles, form labels,
+                table header scope and skip links. Changes land as a reviewable pull
+                request or through the WordPress REST API.
               </p>
             </article>
             <article class="card">
@@ -234,8 +235,9 @@
           <p>
             The full application works today: rule engine, CLI, Playwright + axe-core scanner,
             source-code fixers, Fastify API, React dashboard, continuous monitoring, GitHub
-            pull-request fixes, dated compliance reports and white-label share links.
-            Self-host everything with Docker Compose.
+            pull-request fixes (token or GitHub App), WordPress REST integration, dated
+            compliance reports and white-label share links. Self-host everything with Docker
+            Compose.
           </p>
           <div class="cta">
             <a class="btn btn-primary" href="https://github.com/jonkos/accesspatch">

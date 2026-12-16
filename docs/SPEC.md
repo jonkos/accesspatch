@@ -153,8 +153,8 @@ Later add-ons: human audit / VPAT pack.
   GitHub pull-request fixes, English landing site (done)
 - **v0.3** — continuous monitoring, compliance reports, white-label share links,
   self-host Docker Compose (done)
-- **v1.0** — agency white-label (done), more fix types and CMS integrations
-  (next)
+- **v1.0** — agency white-label, more fix types, GitHub App auth and WordPress
+  integration (done); Shopify integration next
 
 ## 11. Non-goals
 

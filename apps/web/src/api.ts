@@ -51,7 +51,14 @@ export const api = {
     request<Target[]>(`/api/projects/${projectId}/targets`),
   createTarget: (
     projectId: string,
-    input: { name: string; url: string; schedule?: string },
+    input: {
+      name: string;
+      url: string;
+      schedule?: string;
+      repoOwner?: string;
+      repoName?: string;
+      branch?: string;
+    },
   ) =>
     request<Target>(`/api/projects/${projectId}/targets`, {
       method: 'POST',
@@ -76,6 +83,22 @@ export const api = {
   listFixes: (targetId: string) => request<FixRecord[]>(`/api/targets/${targetId}/fixes`),
   updateFix: (id: string, patch: { status?: string; prUrl?: string | null }) =>
     request<FixRecord>(`/api/fixes/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  openPullRequest: (targetId: string) =>
+    request<{
+      pullRequest: { url: string; number: number; branch: string } | null;
+      changes?: { path: string; applied: string[] }[];
+      fixesRecorded?: number;
+      message?: string;
+    }>(`/api/targets/${targetId}/pull-request`, { method: 'POST' }),
+
+  applyWordPress: (targetId: string) =>
+    request<{
+      applied: number;
+      pages?: { pageId: number; slug: string; applied: string[] }[];
+      fixesRecorded?: number;
+      message?: string;
+    }>(`/api/targets/${targetId}/wordpress/apply`, { method: 'POST' }),
 
   generateReport: (targetId: string, standard: string) =>
     request<ReportRecord>(`/api/targets/${targetId}/report`, {

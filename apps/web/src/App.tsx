@@ -31,6 +31,9 @@ export default function App() {
   const [newTargetName, setNewTargetName] = useState('');
   const [newTargetUrl, setNewTargetUrl] = useState('');
   const [newTargetSchedule, setNewTargetSchedule] = useState<Target['schedule']>('manual');
+  const [newTargetRepoOwner, setNewTargetRepoOwner] = useState('');
+  const [newTargetRepoName, setNewTargetRepoName] = useState('');
+  const [newTargetBranch, setNewTargetBranch] = useState('');
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +140,32 @@ export default function App() {
     });
   }
 
+  function handlePullRequest(): void {
+    if (!target) return;
+    void guard(async () => {
+      const result = await api.openPullRequest(target.id);
+      setNotice(
+        result.pullRequest
+          ? `Pull request opened: ${result.pullRequest.url}`
+          : result.message ?? 'No fixable HTML files found.',
+      );
+      await refreshTarget(target.id);
+    });
+  }
+
+  function handleApplyWordPress(): void {
+    if (!target) return;
+    void guard(async () => {
+      const result = await api.applyWordPress(target.id);
+      setNotice(
+        result.applied > 0
+          ? `Applied fixes to ${result.applied} WordPress page(s).`
+          : result.message ?? 'No fixable WordPress pages found.',
+      );
+      await refreshTarget(target.id);
+    });
+  }
+
   function handleViewReport(report: ReportRecord): void {
     if (report.shareToken) {
       window.open(`/share/reports/${report.shareToken}`, '_blank', 'noopener');
@@ -195,10 +224,16 @@ export default function App() {
         name,
         url,
         schedule: newTargetSchedule,
+        repoOwner: newTargetRepoOwner.trim() || undefined,
+        repoName: newTargetRepoName.trim() || undefined,
+        branch: newTargetBranch.trim() || undefined,
       });
       setNewTargetName('');
       setNewTargetUrl('');
       setNewTargetSchedule('manual');
+      setNewTargetRepoOwner('');
+      setNewTargetRepoName('');
+      setNewTargetBranch('');
       setTargets((prev) => [...prev, created]);
     });
   }
@@ -340,6 +375,8 @@ export default function App() {
             onGenerateReport={handleGenerateReport}
             onViewReport={handleViewReport}
             onShareReport={handleShareReport}
+            onPullRequest={handlePullRequest}
+            onApplyWordPress={handleApplyWordPress}
           />
         ) : project ? (
           <>
@@ -428,6 +465,27 @@ export default function App() {
                   <option value="daily">Daily</option>
                   <option value="weekly">Weekly</option>
                 </select>
+                <label htmlFor="target-repo-owner">GitHub owner</label>
+                <input
+                  id="target-repo-owner"
+                  value={newTargetRepoOwner}
+                  onChange={(event) => setNewTargetRepoOwner(event.target.value)}
+                  placeholder="acme"
+                />
+                <label htmlFor="target-repo-name">GitHub repo</label>
+                <input
+                  id="target-repo-name"
+                  value={newTargetRepoName}
+                  onChange={(event) => setNewTargetRepoName(event.target.value)}
+                  placeholder="website"
+                />
+                <label htmlFor="target-branch">Branch</label>
+                <input
+                  id="target-branch"
+                  value={newTargetBranch}
+                  onChange={(event) => setNewTargetBranch(event.target.value)}
+                  placeholder="main"
+                />
                 <div />
                 <div>
                   <button type="submit" className="btn btn-primary">
@@ -553,6 +611,8 @@ interface TargetViewProps {
   onGenerateReport: () => void;
   onViewReport: (report: ReportRecord) => void;
   onShareReport: (report: ReportRecord) => void;
+  onPullRequest: () => void;
+  onApplyWordPress: () => void;
 }
 
 function TargetView(props: TargetViewProps) {
@@ -568,16 +628,42 @@ function TargetView(props: TargetViewProps) {
           <h1>{target.name}</h1>
           <p className="muted mono small">
             {target.url} · schedule: {target.schedule}
+            {target.repoOwner && target.repoName
+              ? ` · repo: ${target.repoOwner}/${target.repoName}${target.branch ? `@${target.branch}` : ''}`
+              : ''}
           </p>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary"
-          onClick={props.onScan}
-          disabled={props.loading}
-        >
-          {props.loading ? 'Scanning…' : 'Scan now'}
-        </button>
+        <div className="row">
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={props.onScan}
+            disabled={props.loading}
+          >
+            {props.loading ? 'Scanning…' : 'Scan now'}
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={props.onPullRequest}
+            disabled={props.loading || !target.repoOwner || !target.repoName}
+            title={
+              target.repoOwner && target.repoName
+                ? 'Open a pull request with source fixes'
+                : 'Set a GitHub repository on the target first'
+            }
+          >
+            Open pull request
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={props.onApplyWordPress}
+            disabled={props.loading}
+          >
+            Apply to WordPress
+          </button>
+        </div>
       </div>
 
       <section className="panel">

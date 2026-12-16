@@ -31,5 +31,5 @@ hosted SaaS-ready).
        `th-scope`, `skip-link`
 2. [x] GitHub App authentication (app id + private key + installation id)
 3. [x] WordPress REST integration to apply fixes to pages/posts
-4. [ ] Dashboard: repo fields on targets + Open pull request button
-5. [ ] Docs/site update, final build/tests/CI
+4. [x] Dashboard: repo fields on targets + Open pull request button
+5. [x] Docs/site update, final build/tests/CI
