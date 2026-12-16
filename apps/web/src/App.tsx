@@ -62,10 +62,15 @@ export default function App() {
   const [authRequired, setAuthRequired] = useState(false);
   const [showTokenForm, setShowTokenForm] = useState(false);
   const [tokenInput, setTokenInput] = useState(getToken() ?? '');
-  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [authName, setAuthName] = useState('');
+  const [resetToken, setResetToken] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get('reset'),
+  );
+  const [resetPassword, setResetPassword] = useState('');
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
 
   async function guard(fn: () => Promise<void>): Promise<void> {
     setError(null);
@@ -486,6 +491,51 @@ export default function App() {
       .finally(() => setLoading(false));
   }
 
+  function handleForgotPassword(event: FormEvent): void {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    setLoading(true);
+    void api
+      .forgotPassword(authEmail)
+      .then(() => {
+        setAuthMode('login');
+        setAuthPassword('');
+        setNotice('If that email is registered, a reset link is on its way.');
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setLoading(false));
+  }
+
+  function handleResetPassword(event: FormEvent): void {
+    event.preventDefault();
+    setError(null);
+    setNotice(null);
+    if (!resetToken) return;
+    if (resetPassword !== resetPasswordConfirm) {
+      setError('Passwords do not match.');
+      return;
+    }
+    setLoading(true);
+    void api
+      .resetPassword(resetToken, resetPassword)
+      .then(() => {
+        setResetToken(null);
+        setResetPassword('');
+        setResetPasswordConfirm('');
+        window.history.replaceState({}, '', window.location.pathname);
+        setToken(null);
+        setTokenInput('');
+        setProject(null);
+        setTarget(null);
+        setAuthMode('login');
+        setAuthRequired(true);
+        setNotice('Password updated. Sign in with your new password.');
+      })
+      .catch((err) => setError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setLoading(false));
+  }
+
   function handleSignOut(): void {
     void api
       .logout()
@@ -505,6 +555,7 @@ export default function App() {
         setAccountEmail('');
         setAccountName('');
         setSessions([]);
+        setAuthMode('login');
         setNotice('Signed out.');
       });
   }
@@ -696,11 +747,70 @@ export default function App() {
           </div>
         )}
 
-        {authRequired ? (
+        {resetToken ? (
           <section className="panel">
-            <h1>{authMode === 'register' ? 'Create account' : 'Sign in'}</h1>
-            <p>Sign in with your email, or use the self-host API token.</p>
-            <form onSubmit={handleEmailAuth} className="stack">
+            <h1>Reset password</h1>
+            <p>Choose a new password for your account. This also signs out existing sessions.</p>
+            <form onSubmit={handleResetPassword} className="stack">
+              <label htmlFor="reset-password">New password</label>
+              <input
+                id="reset-password"
+                type="password"
+                value={resetPassword}
+                onChange={(event) => setResetPassword(event.target.value)}
+                autoComplete="new-password"
+                minLength={8}
+                required
+              />
+              <label htmlFor="reset-password-confirm">Confirm new password</label>
+              <input
+                id="reset-password-confirm"
+                type="password"
+                value={resetPasswordConfirm}
+                onChange={(event) => setResetPasswordConfirm(event.target.value)}
+                autoComplete="new-password"
+                minLength={8}
+                required
+              />
+              <div className="row">
+                <button type="submit" className="btn btn-primary" disabled={loading}>
+                  Update password
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => {
+                    setResetToken(null);
+                    setResetPassword('');
+                    setResetPasswordConfirm('');
+                    window.history.replaceState({}, '', window.location.pathname);
+                    setAuthMode('login');
+                    setAuthRequired(true);
+                  }}
+                >
+                  Back to sign in
+                </button>
+              </div>
+            </form>
+          </section>
+        ) : authRequired ? (
+          <section className="panel">
+            <h1>
+              {authMode === 'register'
+                ? 'Create account'
+                : authMode === 'forgot'
+                  ? 'Reset password'
+                  : 'Sign in'}
+            </h1>
+            <p>
+              {authMode === 'forgot'
+                ? 'Enter your email and we will send a reset link.'
+                : 'Sign in with your email, or use the self-host API token.'}
+            </p>
+            <form
+              onSubmit={authMode === 'forgot' ? handleForgotPassword : handleEmailAuth}
+              className="stack"
+            >
               {authMode === 'register' && (
                 <>
                   <label htmlFor="auth-name">Name</label>
@@ -721,29 +831,68 @@ export default function App() {
                 autoComplete="email"
                 required
               />
-              <label htmlFor="auth-password">Password</label>
-              <input
-                id="auth-password"
-                type="password"
-                value={authPassword}
-                onChange={(event) => setAuthPassword(event.target.value)}
-                autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
-                minLength={authMode === 'register' ? 8 : 1}
-                required
-              />
+              {authMode !== 'forgot' && (
+                <>
+                  <label htmlFor="auth-password">Password</label>
+                  <input
+                    id="auth-password"
+                    type="password"
+                    value={authPassword}
+                    onChange={(event) => setAuthPassword(event.target.value)}
+                    autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                    minLength={authMode === 'register' ? 8 : 1}
+                    required
+                  />
+                </>
+              )}
               <div className="row">
                 <button type="submit" className="btn btn-primary" disabled={loading}>
-                  {authMode === 'register' ? 'Create account' : 'Sign in'}
+                  {authMode === 'register'
+                    ? 'Create account'
+                    : authMode === 'forgot'
+                      ? 'Send reset link'
+                      : 'Sign in'}
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-ghost"
-                  onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}
-                >
-                  {authMode === 'register' ? 'Have an account? Sign in' : 'New here? Create account'}
-                </button>
+                {authMode === 'forgot' ? (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => {
+                      setAuthMode('login');
+                      setError(null);
+                      setNotice(null);
+                    }}
+                  >
+                    Back to sign in
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}
+                  >
+                    {authMode === 'register'
+                      ? 'Have an account? Sign in'
+                      : 'New here? Create account'}
+                  </button>
+                )}
               </div>
             </form>
+            {authMode === 'login' && (
+              <p className="muted small" style={{ marginTop: '14px' }}>
+                <button
+                  type="button"
+                  className="linklike"
+                  onClick={() => {
+                    setAuthMode('forgot');
+                    setError(null);
+                    setNotice(null);
+                  }}
+                >
+                  Forgot password?
+                </button>
+              </p>
+            )}
             <p className="muted small" style={{ marginTop: '14px' }}>
               Self-host token instead: use the <strong>API token</strong> button above.
             </p>

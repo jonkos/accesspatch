@@ -38,7 +38,14 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   if (res.status === 401) throw new UnauthorizedError('Unauthorized');
   if (!res.ok) {
     const text = await res.text().catch(() => '');
-    throw new Error(`Request failed (${res.status}) ${text.slice(0, 200)}`);
+    let message = `Request failed (${res.status})`;
+    try {
+      const body = JSON.parse(text) as { error?: unknown };
+      if (typeof body.error === 'string' && body.error) message = body.error;
+    } catch {
+      if (text) message = `${message} ${text.slice(0, 200)}`;
+    }
+    throw new Error(message);
   }
   if (res.status === 204) return undefined as T;
   const contentType = res.headers.get('content-type') ?? '';
@@ -67,6 +74,16 @@ export const api = {
       { method: 'POST', body: JSON.stringify({ email, password }) },
     ),
   logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
+  forgotPassword: (email: string) =>
+    request<{ ok: boolean }>('/api/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (resetToken: string, newPassword: string) =>
+    request<{ ok: boolean; revoked: number }>('/api/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token: resetToken, newPassword }),
+    }),
   getMe: () =>
     request<{ kind: string; user?: { id: string; email: string; name: string | null } }>(
       '/api/auth/me',

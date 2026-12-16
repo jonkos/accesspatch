@@ -5,6 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { chromium } from 'playwright';
 import { InMemoryRepository } from '@accesspatch/store';
 import { buildApp } from '../src/app.js';
+import type { MailMessage } from '../src/mailer.js';
 
 const webDir = fileURLToPath(new URL('../../web/dist', import.meta.url));
 const hasWeb = existsSync(`${webDir}/index.html`);
@@ -12,10 +13,21 @@ const hasWeb = existsSync(`${webDir}/index.html`);
 (hasWeb ? describe : describe.skip)('Dashboard end-to-end smoke', () => {
   let app: FastifyInstance;
   let baseUrl: string;
+  const sent: MailMessage[] = [];
 
   beforeAll(async () => {
     const repo = new InMemoryRepository();
-    app = await buildApp({ repo, token: 'secret', webDir });
+    app = await buildApp({
+      repo,
+      token: 'secret',
+      webDir,
+      publicUrl: 'http://127.0.0.1',
+      mailer: {
+        send: async (message) => {
+          sent.push(message);
+        },
+      },
+    });
     await app.listen({ port: 0, host: '127.0.0.1' });
     const address = app.server.address();
     if (!address || typeof address === 'string') throw new Error('No server address');
@@ -73,6 +85,53 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('button', { name: 'Account', exact: true }).click();
       await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
       await page.getByText(/Signed in as e2e-/).waitFor();
+    } finally {
+      await browser.close();
+    }
+  }, 60000);
+
+  it('resets a password through the emailed link and signs in with it', async () => {
+    const browser = await chromium.launch({ headless: true });
+    const email = `reset-e2e-${Date.now()}@example.com`;
+    try {
+      const page = await browser.newPage();
+      await page.goto(baseUrl, { waitUntil: 'load' });
+      await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+
+      await page.getByRole('button', { name: 'New here? Create account', exact: true }).click();
+      await page.getByRole('heading', { name: 'Create account', exact: true }).waitFor();
+      await page.getByLabel('Name').fill('Reset User');
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel('Password').fill('password123');
+      await page.getByRole('button', { name: 'Create account', exact: true }).click();
+      await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+
+      await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+      await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Forgot password?', exact: true }).click();
+      await page.getByRole('heading', { name: 'Reset password', exact: true }).waitFor();
+      await page.getByLabel('Email').fill(email);
+      await page.getByRole('button', { name: 'Send reset link', exact: true }).click();
+      await page.getByText(/reset link is on its way/).waitFor();
+
+      const message = sent[sent.length - 1];
+      expect(message.to).toBe(email);
+      const match = message.text.match(/reset=([a-f0-9]+)/);
+      expect(match).not.toBeNull();
+      const token = match?.[1] as string;
+
+      await page.goto(`${baseUrl}/?reset=${token}`, { waitUntil: 'load' });
+      await page.getByRole('heading', { name: 'Reset password', exact: true }).waitFor();
+      await page.getByLabel('New password', { exact: true }).fill('newpassword123');
+      await page.getByLabel('Confirm new password', { exact: true }).fill('newpassword123');
+      await page.getByRole('button', { name: 'Update password', exact: true }).click();
+      await page.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+      await page.getByText(/Password updated/).waitFor();
+
+      await page.getByLabel('Email').fill(email);
+      await page.getByLabel('Password').fill('newpassword123');
+      await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+      await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
     } finally {
       await browser.close();
     }
