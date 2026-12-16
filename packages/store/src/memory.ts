@@ -41,6 +41,10 @@ export class InMemoryRepository implements Repository {
   private reports = new Map<string, ReportRecord>();
   private users = new Map<string, UserRecord>();
   private sessions = new Map<string, SessionRecord & { tokenHash: string }>();
+  private passwordResets = new Map<
+    string,
+    { userId: string; expiresAt: string; usedAt: string | null }
+  >();
   private members = new Map<
     string,
     { projectId: string; userId: string; role: ProjectRole; createdAt: string }
@@ -429,6 +433,40 @@ export class InMemoryRepository implements Repository {
       }
     }
     return removed;
+  }
+
+  async deleteSessionsForUser(userId: string): Promise<number> {
+    let removed = 0;
+    for (const [tokenHash, session] of [...this.sessions.entries()]) {
+      if (session.userId === userId) {
+        this.sessions.delete(tokenHash);
+        removed += 1;
+      }
+    }
+    return removed;
+  }
+
+  async createPasswordReset(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<void> {
+    for (const [tokenHash, reset] of [...this.passwordResets.entries()]) {
+      if (reset.userId === input.userId) this.passwordResets.delete(tokenHash);
+    }
+    this.passwordResets.set(input.tokenHash, {
+      userId: input.userId,
+      expiresAt: input.expiresAt,
+      usedAt: null,
+    });
+  }
+
+  async consumePasswordReset(tokenHash: string, nowIso: string): Promise<string | null> {
+    const reset = this.passwordResets.get(tokenHash);
+    if (!reset || reset.usedAt) return null;
+    if (new Date(reset.expiresAt).getTime() <= new Date(nowIso).getTime()) return null;
+    reset.usedAt = nowIso;
+    return reset.userId;
   }
 
   async createSession(input: {

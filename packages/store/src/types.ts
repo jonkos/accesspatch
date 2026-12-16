@@ -213,6 +213,13 @@ export interface Repository {
   deleteSession(tokenHash: string): Promise<boolean>;
   deleteSessionById(userId: string, sessionId: string): Promise<boolean>;
   deleteOtherSessions(userId: string, keepTokenHash: string): Promise<number>;
+  deleteSessionsForUser(userId: string): Promise<number>;
+  createPasswordReset(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<void>;
+  consumePasswordReset(tokenHash: string, now: string): Promise<string | null>;
 
   // Project members
   addProjectMember(projectId: string, userId: string, role: ProjectRole): Promise<ProjectMember>;

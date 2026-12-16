@@ -529,6 +529,39 @@ export class PostgresRepository implements Repository {
     return res.rowCount ?? 0;
   }
 
+  async deleteSessionsForUser(userId: string): Promise<number> {
+    const res = await this.pool.query('delete from sessions where user_id = $1', [userId]);
+    return res.rowCount ?? 0;
+  }
+
+  async createPasswordReset(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<void> {
+    await this.pool.query(
+      `with deleted as (
+         delete from password_reset_tokens where user_id = $1
+       )
+       insert into password_reset_tokens (user_id, token_hash, expires_at)
+       values ($1, $2, $3)`,
+      [input.userId, input.tokenHash, input.expiresAt],
+    );
+  }
+
+  async consumePasswordReset(tokenHash: string, nowIso: string): Promise<string | null> {
+    const res = await this.pool.query(
+      `update password_reset_tokens
+          set used_at = $2
+        where token_hash = $1
+          and used_at is null
+          and expires_at > $2
+        returning user_id`,
+      [tokenHash, nowIso],
+    );
+    return res.rows[0]?.user_id ?? null;
+  }
+
   async createSession(input: {
     userId: string;
     tokenHash: string;

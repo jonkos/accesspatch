@@ -132,6 +132,41 @@ describe('InMemoryRepository', () => {
     expect(await repo.deleteSession('th1')).toBe(false);
   });
 
+  it('consumes password reset tokens once and deletes all user sessions', async () => {
+    const repo = new InMemoryRepository();
+    const user = await repo.createUser({
+      email: 'reset@example.com',
+      passwordHash: 'hash',
+    });
+    await repo.createSession({
+      userId: user.id,
+      tokenHash: 's1',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    await repo.createPasswordReset({
+      userId: user.id,
+      tokenHash: 'r1',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    await repo.createPasswordReset({
+      userId: user.id,
+      tokenHash: 'r2',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(await repo.consumePasswordReset('r1', '2026-01-01T00:00:00.000Z')).toBeNull();
+    expect(await repo.consumePasswordReset('r2', '2026-01-01T00:00:00.000Z')).toBe(user.id);
+    expect(await repo.consumePasswordReset('r2', '2026-01-01T00:00:00.000Z')).toBeNull();
+
+    await repo.createPasswordReset({
+      userId: user.id,
+      tokenHash: 'r3',
+      expiresAt: '2000-01-01T00:00:00.000Z',
+    });
+    expect(await repo.consumePasswordReset('r3', '2026-01-01T00:00:00.000Z')).toBeNull();
+    expect(await repo.deleteSessionsForUser(user.id)).toBe(1);
+    expect(await repo.getSessionByTokenHash('s1', '2026-01-01T00:00:00.000Z')).toBeNull();
+  });
+
   it('stores fixes and reports and cascades deletes', async () => {
     const repo = new InMemoryRepository();
     const project = await repo.createProject('Acme');

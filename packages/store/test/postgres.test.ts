@@ -143,4 +143,38 @@ const langIssue: Issue = {
     expect(await repo.deleteSession('pgth')).toBe(false);
     expect((await repo.updateUserProfile(user.id, { name: 'PG New' }))?.name).toBe('PG New');
   });
+
+  it('persists password reset tokens and deletes all user sessions', async () => {
+    const user = await repo.createUser({
+      email: 'pg-reset@example.com',
+      passwordHash: 'hash',
+    });
+    await repo.createSession({
+      userId: user.id,
+      tokenHash: 'pgpws1',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    await repo.createPasswordReset({
+      userId: user.id,
+      tokenHash: 'pgpr1',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    await repo.createPasswordReset({
+      userId: user.id,
+      tokenHash: 'pgpr2',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(await repo.consumePasswordReset('pgpr1', '2026-01-01T00:00:00.000Z')).toBeNull();
+    expect(await repo.consumePasswordReset('pgpr2', '2026-01-01T00:00:00.000Z')).toBe(user.id);
+    expect(await repo.consumePasswordReset('pgpr2', '2026-01-01T00:00:00.000Z')).toBeNull();
+
+    await repo.createPasswordReset({
+      userId: user.id,
+      tokenHash: 'pgpr3',
+      expiresAt: '2000-01-01T00:00:00.000Z',
+    });
+    expect(await repo.consumePasswordReset('pgpr3', '2026-01-01T00:00:00.000Z')).toBeNull();
+    expect(await repo.deleteSessionsForUser(user.id)).toBe(1);
+    expect(await repo.getSessionByTokenHash('pgpws1', '2026-01-01T00:00:00.000Z')).toBeNull();
+  });
 });

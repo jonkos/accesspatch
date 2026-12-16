@@ -5,6 +5,7 @@ import { createWordPressClient } from '@accesspatch/wordpress';
 import { createShopifyClient } from '@accesspatch/shopify';
 import { createStripeBillingClient } from '@accesspatch/billing';
 import { buildApp } from './app.js';
+import { createMailerFromEnv } from './mailer.js';
 import { Scheduler } from './scheduler.js';
 
 async function main(): Promise<void> {
@@ -80,6 +81,7 @@ async function main(): Promise<void> {
     billingClient,
     publicUrl: process.env.PUBLIC_URL,
     allowRegistration: process.env.ACCESS_PATCH_REGISTRATION !== '0',
+    mailer: createMailerFromEnv(),
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;

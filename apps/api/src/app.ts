@@ -35,13 +35,21 @@ import {
 import { runScan } from './runner.js';
 import { renderReportPdf } from './pdf.js';
 import {
+  PASSWORD_RESET_TTL_MS,
   hashPassword,
   hashToken,
+  newPasswordResetToken,
   newSessionToken,
+  passwordResetExpiry,
   sessionExpiry,
   verifyPassword,
   type AuthContext,
 } from './auth.js';
+import {
+  createConsoleMailer,
+  passwordResetEmail,
+  type Mailer,
+} from './mailer.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
 
 export interface AppOptions {
@@ -59,6 +67,8 @@ export interface AppOptions {
   publicUrl?: string;
   allowRegistration?: boolean;
   authRateLimit?: { windowMs?: number; max?: number };
+  mailer?: Mailer;
+  passwordResetTtlMs?: number;
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -109,6 +119,13 @@ const passwordSchema = z.object({
 
 const profileSchema = z.object({ name: z.string().min(1).nullable().optional() });
 
+const forgotPasswordSchema = z.object({ email: z.string().email() });
+
+const resetPasswordSchema = z.object({
+  token: z.string().min(16),
+  newPassword: z.string().min(8),
+});
+
 const memberRoleSchema = z.enum(['owner', 'editor', 'viewer']);
 const memberAddSchema = z.object({
   email: z.string().email(),
@@ -140,6 +157,7 @@ async function recordAppliedFixes(repo: Repository, targetId: string): Promise<n
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
   const { repo } = options;
+  const mailer = options.mailer ?? createConsoleMailer();
 
   type AccessLevel = 'read' | 'write' | 'admin';
   const ACCESS_RANK: Record<'none' | AccessLevel, number> = {
@@ -257,7 +275,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       url.startsWith('/api/github/webhook') ||
       url.startsWith('/api/stripe/webhook') ||
       url.startsWith('/api/auth/register') ||
-      url.startsWith('/api/auth/login');
+      url.startsWith('/api/auth/login') ||
+      url.startsWith('/api/auth/forgot-password') ||
+      url.startsWith('/api/auth/reset-password');
 
     if (isPublicApi) {
       request.auth = { kind: 'anonymous' };
@@ -322,6 +342,58 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       expiresAt: sessionExpiry(),
     });
     return { user, token: tokenValue };
+  });
+
+  app.post<{ Body: unknown }>('/api/auth/forgot-password', async (request, reply) => {
+    if (rateLimitAuth(request, reply)) return;
+    const parsed = forgotPasswordSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    const email = parsed.data.email.trim().toLowerCase();
+    const record = await repo.getUserByEmail(email);
+    if (record) {
+      const tokenValue = newPasswordResetToken();
+      const ttlMs = options.passwordResetTtlMs ?? PASSWORD_RESET_TTL_MS;
+      await repo.createPasswordReset({
+        userId: record.id,
+        tokenHash: hashToken(tokenValue),
+        expiresAt:
+          options.passwordResetTtlMs === undefined
+            ? passwordResetExpiry()
+            : new Date(Date.now() + ttlMs).toISOString(),
+      });
+      const base = (
+        options.publicUrl ?? `${request.protocol}://${request.host}`
+      ).replace(/\/+$/, '');
+      const resetUrl = `${base}/?reset=${encodeURIComponent(tokenValue)}`;
+      const message = passwordResetEmail({
+        to: record.email,
+        name: record.name,
+        resetUrl,
+        expiresInMinutes: Math.max(1, Math.round(ttlMs / 60000)),
+      });
+      try {
+        await mailer.send(message);
+      } catch (err) {
+        request.log.error({ err }, 'Failed to send password reset email');
+      }
+    }
+    return { ok: true };
+  });
+
+  app.post<{ Body: unknown }>('/api/auth/reset-password', async (request, reply) => {
+    if (rateLimitAuth(request, reply)) return;
+    const parsed = resetPasswordSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    const userId = await repo.consumePasswordReset(
+      hashToken(parsed.data.token.trim()),
+      new Date().toISOString(),
+    );
+    if (!userId) {
+      return reply.code(400).send({ error: 'Reset link is invalid or expired' });
+    }
+    await repo.updateUserPassword(userId, hashPassword(parsed.data.newPassword));
+    const revoked = await repo.deleteSessionsForUser(userId);
+    return { ok: true, revoked };
   });
 
   app.post('/api/auth/logout', async (request) => {
