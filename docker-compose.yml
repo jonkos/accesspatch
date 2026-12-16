@@ -1,0 +1,57 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: accesspatch
+      POSTGRES_PASSWORD: accesspatch
+      POSTGRES_DB: accesspatch
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U accesspatch -d accesspatch"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql://accesspatch:accesspatch@db:5432/accesspatch
+      PORT: "3000"
+      ACCESS_PATCH_TOKEN: ${ACCESS_PATCH_TOKEN:-change-me}
+      ACCESS_PATCH_SCHEDULER: "0"
+      ACCESS_PATCH_RENDER: ${ACCESS_PATCH_RENDER:-0}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "3000"
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "apps/api/dist/worker.js"]
+    environment:
+      DATABASE_URL: postgresql://accesspatch:accesspatch@db:5432/accesspatch
+      ACCESS_PATCH_RENDER: ${ACCESS_PATCH_RENDER:-0}
+      ACCESS_PATCH_SCHEDULER_INTERVAL_MS: ${ACCESS_PATCH_SCHEDULER_INTERVAL_MS:-60000}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+
+volumes:
+  pgdata:

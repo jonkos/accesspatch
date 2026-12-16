@@ -149,10 +149,12 @@ Later add-ons: human audit / VPAT pack.
 ## 10. Roadmap
 
 - **v0.1** — rule engine, first rules, CLI, tests (done)
-- **v0.2** — Playwright + axe-core scanner, `fix` command, GitHub Action PR
-  workflow, English landing site (in progress; dashboard pending)
-- **v0.3** — continuous monitoring, compliance reports, self-host Compose
-- **v1.0** — agency white-label, more fix types, CMS integrations
+- **v0.2** — Playwright + axe-core scanner, `fix` command, API, React dashboard,
+  GitHub pull-request fixes, English landing site (done)
+- **v0.3** — continuous monitoring, compliance reports, white-label share links,
+  self-host Docker Compose (done)
+- **v1.0** — agency white-label (done), more fix types and CMS integrations
+  (next)
 
 ## 11. Non-goals
 

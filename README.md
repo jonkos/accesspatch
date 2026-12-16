@@ -6,8 +6,9 @@ AccessPatch finds WCAG 2.2 AA issues on your site, opens pull requests that fix
 them in your source code, keeps monitoring for regressions, and produces dated
 compliance evidence (EAA / EN 301 549 / ADA).
 
-> Early development (v0.1). The rule engine and CLI are scaffolded. The GitHub
-> App, dashboard and continuous monitoring are next — see [docs/SPEC.md](docs/SPEC.md).
+> Self-host the whole application with Docker Compose — API, worker, Postgres
+> and dashboard — or run pieces locally. See [docs/SPEC.md](docs/SPEC.md) for
+> the product specification.
 
 ## Why AccessPatch
 
@@ -23,7 +24,7 @@ AccessPatch does the fixing in your repository:
 - **Continuous monitoring.** Scheduled scans catch regressions.
 - **Compliance evidence.** Dated, per-page reports mapped to WCAG 2.2 AA and EAA.
 
-## Current features (v0.1 → v0.2)
+## Features
 
 - Rule engine with a first set of WCAG rules:
   `html-has-lang`, `document-title`, `image-alt`, `link-name`, `button-name`, `form-label`
@@ -97,6 +98,25 @@ pull requests), `GITHUB_WEBHOOK_SECRET` (verifies `POST /api/github/webhook`).
 source fixes for a target that has `repoOwner` and `repoName` set. GitHub push
 webhooks re-scan matching targets.
 
+## Self-host with Docker Compose
+
+```bash
+ACCESS_PATCH_TOKEN=change-me docker compose up --build
+```
+
+Then open http://localhost:8080 and enter `ACCESS_PATCH_TOKEN` in the dashboard.
+
+| Service | Role |
+|---|---|
+| `db` | Postgres 17 |
+| `api` | Fastify API on port 3000 (internal) |
+| `worker` | Scheduled scans and regressions |
+| `web` | nginx serving the dashboard on port 8080, proxying `/api` and `/share` |
+
+The API image includes Chromium, so `ACCESS_PATCH_RENDER=1` works out of the
+box. Optional `GITHUB_TOKEN` and `GITHUB_WEBHOOK_SECRET` enable pull-request
+fixes and webhooks. Data persists in the `pgdata` volume.
+
 ## Repo layout
 
 ```
@@ -116,10 +136,12 @@ docs/SPEC.md      product and MVP specification
 ## Roadmap
 
 - **v0.1** — rule engine, first rules, CLI, tests (done)
-- **v0.2** — Playwright + axe-core scanner, fix command, GitHub Action, landing
-  site (in progress; dashboard pending)
-- **v0.3** — continuous monitoring, compliance reports, self-host Docker Compose
-- **v1.0** — agency white-label, more fix types, CMS integrations
+- **v0.2** — Playwright + axe-core scanner, fix command, API, dashboard,
+  GitHub PR fixes, landing site (done)
+- **v0.3** — continuous monitoring, compliance reports, white-label share
+  links, self-host Docker Compose (done)
+- **v1.0** — agency white-label (done), more fix types and CMS integrations
+  (next)
 
 ## License
 

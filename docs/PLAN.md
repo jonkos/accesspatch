@@ -21,6 +21,6 @@ hosted SaaS-ready).
 7. [x] Compliance reports: HTML report mapped to WCAG 2.2 AA, EAA/EN 301 549
        and ADA
 8. [x] Agency white-label: per-project branding + shareable client report links
-9. [ ] Self-host deployment: Dockerfiles, Docker Compose (api, web, postgres,
+9. [x] Self-host deployment: Dockerfiles, Docker Compose (api, web, postgres,
        worker), docs
-10. [ ] Polish: update landing site, README, SPEC; final build/tests/CI
+10. [x] Polish: update landing site, README, SPEC; final build/tests/CI
