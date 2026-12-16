@@ -86,8 +86,7 @@ export default function PublicScanPage() {
       <header className="topbar">
         <div className="container topbar-inner">
           <a className="brand" href="/" aria-label="AccessPatch home">
-            <img className="brand-logo" src="/logo.svg" alt="" width={38} height={38} />
-            <span className="brand-name">AccessPatch</span>
+            <img className="brand-logo" src="./logo.svg" alt="" width={44} height={44} />
           </a>
           <div className="topbar-actions">
             <a className="btn btn-ghost btn-sm" href="/">
