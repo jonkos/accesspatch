@@ -37,6 +37,12 @@ AccessPatch does the fixing in your repository:
 - **English landing site** in `apps/site` (deployed to GitHub Pages)
 - GitHub Action (`.github/workflows/accesspatch-fix.yml`) that runs the fixer and
   opens a pull request
+- **Fastify API** (`apps/api`) with token auth: projects, targets, scans, issues,
+  fixes and reports; scan runner with daily/weekly scheduler and regression history
+- **Compliance reports** (`packages/report`): dated HTML report mapped to
+  WCAG 2.2 AA, EAA / EN 301 549 and ADA
+- **Persistence** (`packages/store`): in-memory or Postgres (`DATABASE_URL`),
+  migrations applied at startup
 - Unit tests
 
 ## Quick start
@@ -66,12 +72,30 @@ node apps/cli/dist/index.js fix examples/bad.html --write
 
 The `scan` command exits with code `1` when issues are found (useful in CI).
 
+### Run the API
+
+```bash
+# in-memory store (nothing persists)
+node apps/api/dist/server.js
+
+# Postgres (migrations run on startup)
+DATABASE_URL=postgresql://127.0.0.1/accesspatch_dev \
+  ACCESS_PATCH_TOKEN=secret node apps/api/dist/server.js
+```
+
+Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
+(required for `/api/*` except health when set), `ACCESS_PATCH_RENDER=1` (use
+Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
+scheduler), `WEB_DIR` (built dashboard).
+
 ## Repo layout
 
 ```
 packages/core     rule engine, rules, fixers (WCAG checks over parsed HTML)
 packages/scanner  Playwright + axe-core URL scanner
 packages/store    persistence: in-memory + Postgres repositories, migrations
+packages/report   WCAG/EAA/ADA HTML compliance report generator
+apps/api          Fastify API, scan runner, scheduler
 apps/cli          `accesspatch` command line tool
 apps/site         English landing site (static HTML/CSS)
 docs/PLAN.md      build plan and subgoals

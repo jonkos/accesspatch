@@ -1,0 +1,28 @@
+{
+  "name": "@accesspatch/api",
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/server.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@accesspatch/core": "workspace:*",
+    "@accesspatch/report": "workspace:*",
+    "@accesspatch/scanner": "workspace:*",
+    "@accesspatch/store": "workspace:*",
+    "@fastify/cors": "^11.4.3",
+    "@fastify/static": "^11.0.0",
+    "fastify": "^5.12.10",
+    "pg": "^8.13.1",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/pg": "^8.11.10",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
