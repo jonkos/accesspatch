@@ -103,9 +103,10 @@ AccessPatch does the fixing in your repository:
   (`packages/shopify`), **Ghost integration** (`packages/ghost`) and **Drupal
   integration** (`packages/drupal`): apply fixers to pages through the CMS APIs
   (WordPress/Shopify REST, Ghost Admin API, Drupal JSON:API)
-- **Plans and Stripe billing** (`packages/billing`): `free` / `pro` / `agency`
+- **Plans and billing** (`packages/billing`): `free` / `pro` / `agency`
   target limits, schedule permissions and daily scan quotas, Checkout and
-  Billing Portal sessions, webhook-driven plan changes
+  Billing Portal sessions, webhook-driven plan changes via **Creem**
+  (Merchant of Record, Serbia-friendly) or Stripe
 - Unit tests
 
 ## Quick start
@@ -162,8 +163,10 @@ pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
 `GHOST_ADMIN_URL` + `GHOST_ADMIN_API_KEY` (Ghost Admin API key in `id:secret`
 format), `DRUPAL_BASE_URL` + (`DRUPAL_ACCESS_TOKEN` or `DRUPAL_USERNAME` +
 `DRUPAL_PASSWORD`) (+ optional `DRUPAL_NODE_TYPE`, default `page`), and
-`STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` + `STRIPE_PRICE_PRO` +
-`STRIPE_PRICE_AGENCY` (billing), and `MAIL_FROM` + `RESEND_API_KEY` **or**
+`CREEM_API_KEY` + `CREEM_WEBHOOK_SECRET` + `CREEM_PRODUCT_PRO` +
+`CREEM_PRODUCT_AGENCY` (billing via Creem; optional `CREEM_TEST_MODE=1` for
+sandbox), or `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` + `STRIPE_PRICE_PRO` +
+`STRIPE_PRICE_AGENCY` (legacy Stripe billing), and `MAIL_FROM` + `RESEND_API_KEY` **or**
 `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` for
 password reset emails (without a provider the link is printed to the API log;
 `PUBLIC_URL` builds the reset link when set).
@@ -172,9 +175,11 @@ password reset emails (without a provider the link is printed to the API log;
 source fixes for a target that has `repoOwner` and `repoName` set. GitHub push
 webhooks re-scan matching targets. `POST /api/targets/:id/wordpress/apply` and
 `POST /api/targets/:id/shopify/apply` apply fixers through the CMS REST APIs.
-`POST /api/projects/:id/checkout` starts a Stripe Checkout session;
-`POST /api/projects/:id/billing-portal` opens the Stripe Billing Portal;
-`POST /api/stripe/webhook` verifies the signature and updates the project plan.
+`POST /api/projects/:id/checkout` starts a Creem Checkout session;
+`POST /api/projects/:id/billing-portal` opens the Creem customer portal;
+`POST /api/creem/webhook` verifies the `creem-signature` and updates the project
+plan. If `CREEM_API_KEY` is not set, legacy Stripe env vars are used instead
+(`POST /api/stripe/webhook`).
 Plan limits are enforced on target creation, target schedule updates and scans
 (daily quotas). See [docs/API.md](docs/API.md) for the full endpoint reference
 and [docs/DEPLOY.md](docs/DEPLOY.md) for production deployment.
@@ -203,7 +208,7 @@ Then open http://localhost:8080 and enter `ACCESS_PATCH_TOKEN` in the dashboard.
 
 The API image includes Chromium, so `ACCESS_PATCH_RENDER=1` works out of the
 box. Optional integration secrets enable pull-request fixes, CMS fixes, webhooks
-and Stripe billing. Data persists in the `pgdata` volume. See
+and billing (Creem or Stripe). Data persists in the `pgdata` volume. See
 [docs/DEPLOY.md](docs/DEPLOY.md) for TLS, webhooks, backups and upgrades.
 
 ## Repo layout
@@ -218,7 +223,7 @@ packages/wordpress WordPress REST client and page fixer
 packages/shopify   Shopify Admin REST client and page fixer
 packages/ghost     Ghost Admin API client and page fixer
 packages/drupal    Drupal JSON:API client and page fixer
-packages/billing   plan limits, Stripe Checkout and webhook handling
+packages/billing   plan limits, Creem/Stripe Checkout and webhook handling
 packages/mcp       MCP stdio server for AI coding agents
 apps/api          Fastify API, scan runner, scheduler
 apps/web          React + Vite dashboard (served by the API)

@@ -208,7 +208,7 @@ export default function App() {
     const params = new URLSearchParams(window.location.search);
     const checkout = params.get('checkout');
     if (checkout === 'success') {
-      setNotice('Checkout complete. Your plan updates as soon as Stripe confirms the payment.');
+      setNotice('Checkout complete. Your plan updates as soon as the billing provider confirms the payment.');
     } else if (checkout === 'cancel') {
       setNotice('Checkout canceled.');
     }

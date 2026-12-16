@@ -419,6 +419,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       url.startsWith('/api/health') ||
       url.startsWith('/api/github/webhook') ||
       url.startsWith('/api/stripe/webhook') ||
+      url.startsWith('/api/creem/webhook') ||
       url.startsWith('/api/auth/register') ||
       url.startsWith('/api/auth/login') ||
       url.startsWith('/api/auth/forgot-password') ||
@@ -1799,7 +1800,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       const client = options.billingClient;
       if (!client) {
         return reply.code(400).send({
-          error: 'Billing is not configured (set STRIPE_SECRET_KEY and price ids)',
+          error: 'Billing is not configured (configure Creem or Stripe env)',
         });
       }
 
@@ -1815,7 +1816,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       } catch (err) {
         return reply
           .code(502)
-          .send({ error: err instanceof Error ? err.message : 'Stripe request failed' });
+          .send({ error: err instanceof Error ? err.message : 'Billing request failed' });
       }
     },
   );
@@ -1830,13 +1831,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       if (!project.stripeCustomerId) {
         return reply
           .code(400)
-          .send({ error: 'Project has no Stripe customer yet. Subscribe first.' });
+          .send({ error: 'Project has no billing customer yet. Subscribe first.' });
       }
 
       const client = options.billingClient;
       if (!client) {
         return reply.code(400).send({
-          error: 'Billing is not configured (set STRIPE_SECRET_KEY and price ids)',
+          error: 'Billing is not configured (configure Creem or Stripe env)',
         });
       }
 
@@ -1850,17 +1851,23 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       } catch (err) {
         return reply
           .code(502)
-          .send({ error: err instanceof Error ? err.message : 'Stripe request failed' });
+          .send({ error: err instanceof Error ? err.message : 'Billing request failed' });
       }
     },
   );
 
-  app.post('/api/stripe/webhook', async (request, reply) => {
+  const billingProvider = options.billingClient?.provider ?? 'stripe';
+  const billingWebhookPath =
+    billingProvider === 'creem' ? '/api/creem/webhook' : '/api/stripe/webhook';
+  const billingSignatureHeader =
+    billingProvider === 'creem' ? 'creem-signature' : 'stripe-signature';
+
+  app.post(billingWebhookPath, async (request, reply) => {
     const client = options.billingClient;
     if (!client) return reply.code(400).send({ error: 'Billing is not configured' });
 
     const raw = (request as unknown as { rawBody?: string }).rawBody;
-    const header = request.headers['stripe-signature'];
+    const header = request.headers[billingSignatureHeader];
     const signature = typeof header === 'string' ? header : undefined;
     if (!raw || !signature) {
       return reply.code(400).send({ error: 'Missing payload or signature' });
@@ -1880,16 +1887,21 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     try {
       if (event.type === 'checkout.session.completed' && projectId && isPaidPlan(plan)) {
         const before = await repo.getProject(projectId);
+        if (!before) return { received: true };
         await repo.updateProject(projectId, {
           plan,
-          stripeCustomerId: object.customer ?? null,
-          stripeSubscriptionId: object.subscription ?? null,
+          ...(object.customer !== undefined
+            ? { stripeCustomerId: object.customer }
+            : {}),
+          ...(object.subscription !== undefined
+            ? { stripeSubscriptionId: object.subscription }
+            : {}),
         });
-        if (before && before.plan !== plan) {
+        if (before.plan !== plan) {
           await recordSystemAudit(projectId, 'plan.changed', 'project', projectId, {
             from: before.plan,
             to: plan,
-            source: 'stripe',
+            source: billingProvider,
             event: event.type,
           });
         }
@@ -1898,23 +1910,31 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         event.type === 'customer.subscription.updated'
       ) {
         const active = object.status === 'active' || object.status === 'trialing';
-        const nextPlan =
-          event.type === 'customer.subscription.deleted' || !active
-            ? 'free'
-            : isPaidPlan(plan)
-              ? plan
-              : 'pro';
         let targetProject = projectId ? await repo.getProject(projectId) : null;
         if (!targetProject && object.id) {
           targetProject = await repo.getProjectByStripeSubscriptionId(object.id);
         }
         if (targetProject) {
-          await repo.updateProject(targetProject.id, { plan: nextPlan });
+          const nextPlan =
+            event.type === 'customer.subscription.deleted' || !active
+              ? 'free'
+              : isPaidPlan(plan)
+                ? plan
+                : targetProject.plan;
+          await repo.updateProject(targetProject.id, {
+            plan: nextPlan,
+            ...(object.customer !== undefined
+              ? { stripeCustomerId: object.customer }
+              : {}),
+            ...(object.subscription !== undefined
+              ? { stripeSubscriptionId: object.subscription }
+              : {}),
+          });
           if (targetProject.plan !== nextPlan) {
             await recordSystemAudit(targetProject.id, 'plan.changed', 'project', targetProject.id, {
               from: targetProject.plan,
               to: nextPlan,
-              source: 'stripe',
+              source: billingProvider,
               event: event.type,
             });
           }

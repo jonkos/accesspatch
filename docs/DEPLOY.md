@@ -5,7 +5,7 @@ AccessPatch ships as four containers:
 | Service | Role |
 |---|---|
 | `db` | Postgres 17 (volume `pgdata`) |
-| `api` | Fastify API, migrations on startup, GitHub/WordPress/Shopify/Stripe endpoints |
+| `api` | Fastify API, migrations on startup, GitHub/WordPress/Shopify/Creem/Stripe endpoints |
 | `worker` | Scheduled scans (daily/weekly targets) |
 | `web` | nginx serving the built dashboard and proxying `/api` and `/share` |
 
@@ -22,8 +22,8 @@ docker compose up -d --build
 
 The dashboard is on `http://<host>:8080`. Put a TLS-terminating reverse proxy
 (Caddy, nginx, Traefik, a cloud load balancer) in front of it and set
-`PUBLIC_URL` to the public HTTPS origin — it is used for Stripe checkout
-success/cancel URLs, password reset links and project invitation links.
+`PUBLIC_URL` to the public HTTPS origin — it is used for Creem/Stripe checkout
+success URLs, password reset links and project invitation links.
 
 Example Caddyfile:
 
@@ -84,12 +84,22 @@ Integrations (all optional):
 - Drupal: `DRUPAL_BASE_URL` plus `DRUPAL_ACCESS_TOKEN` or
   `DRUPAL_USERNAME` + `DRUPAL_PASSWORD` (Basic auth); optional
   `DRUPAL_NODE_TYPE` (default `page`). Uses the JSON:API `body.value`/`format`.
-- Stripe billing: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
-  `STRIPE_PRICE_PRO`, `STRIPE_PRICE_AGENCY`.
+- Creem billing (recommended, Merchant of Record): `CREEM_API_KEY`,
+  `CREEM_WEBHOOK_SECRET`, `CREEM_PRODUCT_PRO`, `CREEM_PRODUCT_AGENCY`; optional
+  `CREEM_TEST_MODE=1` for a sandbox store (test keys also auto-detect `creem_test_`).
+  Register `{PUBLIC_URL}/api/creem/webhook` in the Creem dashboard and copy its
+  signing secret to `CREEM_WEBHOOK_SECRET`.
+- Stripe billing (legacy alternative): `STRIPE_SECRET_KEY`,
+  `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_AGENCY`.
 
 ## Webhooks
 
-- **Stripe** → `POST {PUBLIC_URL}/api/stripe/webhook`, events
+- **Creem** → `POST {PUBLIC_URL}/api/creem/webhook`; subscribe to
+  `checkout.completed`, `subscription.active`, `subscription.paid`,
+  `subscription.updated`, `subscription.canceled`, `subscription.scheduled_cancel`,
+  `subscription.paused`, `subscription.past_due`, `subscription.unpaid` and
+  `subscription.expired`. Signing secret goes in `CREEM_WEBHOOK_SECRET`.
+- **Stripe** (legacy) → `POST {PUBLIC_URL}/api/stripe/webhook`, events
   `checkout.session.completed`, `customer.subscription.updated`,
   `customer.subscription.deleted`. Signing secret goes in
   `STRIPE_WEBHOOK_SECRET`.

@@ -5,7 +5,7 @@ import { createWordPressClient } from '@accesspatch/wordpress';
 import { createShopifyClient } from '@accesspatch/shopify';
 import { createGhostClient } from '@accesspatch/ghost';
 import { createDrupalClient } from '@accesspatch/drupal';
-import { createStripeBillingClient } from '@accesspatch/billing';
+import { createCreemBillingClient, createStripeBillingClient } from '@accesspatch/billing';
 import { buildApp } from './app.js';
 import { createMailerFromEnv } from './mailer.js';
 import { DigestScheduler } from './digest.js';
@@ -89,8 +89,23 @@ async function main(): Promise<void> {
         })
       : undefined;
 
+  const creemKey = process.env.CREEM_API_KEY;
+  const creemBillingClient = creemKey
+    ? createCreemBillingClient({
+        apiKey: creemKey,
+        webhookSecret: process.env.CREEM_WEBHOOK_SECRET,
+        products: {
+          pro: process.env.CREEM_PRODUCT_PRO,
+          agency: process.env.CREEM_PRODUCT_AGENCY,
+        },
+        testMode:
+          process.env.CREEM_TEST_MODE === '1' ||
+          process.env.CREEM_TEST_MODE === 'true' ||
+          creemKey.startsWith('creem_test_'),
+      })
+    : undefined;
   const stripeKey = process.env.STRIPE_SECRET_KEY;
-  const billingClient = stripeKey
+  const stripeBillingClient = stripeKey
     ? createStripeBillingClient({
         secretKey: stripeKey,
         webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
@@ -100,6 +115,7 @@ async function main(): Promise<void> {
         },
       })
     : undefined;
+  const billingClient = creemBillingClient ?? stripeBillingClient;
 
   const mailer = createMailerFromEnv();
   const publicUrl = process.env.PUBLIC_URL;

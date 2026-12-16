@@ -24,7 +24,7 @@ Exempt from credentials:
 - `POST /api/auth/register`, `POST /api/auth/login`,
   `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`
 - `POST /api/github/webhook` (verified with `X-Hub-Signature-256`)
-- `POST /api/stripe/webhook` (verified with `stripe-signature`)
+- `POST /api/creem/webhook` (verified with `creem-signature`) or legacy `POST /api/stripe/webhook` (verified with `stripe-signature`)
 - `GET /share/reports/:token` and `GET /share/reports/:token/pdf`
 
 ### Auth endpoints
@@ -214,19 +214,27 @@ in the dashboard **Recent activity** panel.
 
 ## Billing
 
+The billing provider is chosen at startup: Creem when `CREEM_API_KEY` is set,
+otherwise Stripe when `STRIPE_SECRET_KEY` is set. Creem is a Merchant of Record
+(available to Serbian merchants) and handles checkout, customer portal and
+webhooks.
+
 - `POST /api/projects/:id/checkout` with `{ "plan": "pro" | "agency" }` →
-  `{ "url": "<Stripe Checkout URL>" }`
-- `POST /api/projects/:id/billing-portal` → `{ "url": "<Stripe Billing Portal URL>" }`
-- `POST /api/stripe/webhook` → Stripe events:
-  `checkout.session.completed` (upgrade),
-  `customer.subscription.updated` / `customer.subscription.deleted`
-  (downgrade when inactive)
+  `{ "url": "<provider Checkout URL>" }`
+- `POST /api/projects/:id/billing-portal` → `{ "url": "<provider customer portal URL>" }`
+- `POST /api/creem/webhook` → verified with `creem-signature` (HMAC-SHA256);
+  Creem events mapped to plan changes: `checkout.completed` (upgrade),
+  `subscription.active` / `subscription.paid` / `subscription.updated` (keep or
+  update the plan), `subscription.canceled` / `subscription.expired` /
+  `subscription.paused` / `subscription.past_due` / `subscription.unpaid`
+  (downgrade to free).
+- Legacy Stripe mode uses `POST /api/stripe/webhook` with `stripe-signature`.
 
 ## Webhooks
 
 - `POST /api/github/webhook` (`X-GitHub-Event: push`) → re-scans targets whose
   `repoOwner`/`repoName` match the pushed repository
-- `POST /api/stripe/webhook` → see Billing
+- `POST /api/creem/webhook` (Creem mode) or `POST /api/stripe/webhook` (Stripe mode) → see Billing
 
 ## Plans
 

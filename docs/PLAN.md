@@ -187,3 +187,14 @@ hosted SaaS-ready).
 5. [x] `meta-refresh` and `aria-hidden-focus` rules; `fixAriaHiddenFocus` fixer
 6. [x] Immediate regression alert emails to project members
 7. [x] Docs, tests, npm package metadata and deployment env
+
+## v1.19 — Creem billing
+
+1. [x] Creem billing adapter: checkout, customer portal, HMAC webhook verification
+2. [x] Normalize Creem checkout/subscription events into plan changes and
+       cancel/downgrade handling
+3. [x] Provider selection (`CREEM_API_KEY` preferred, Stripe fallback) and
+       provider-specific webhook route/header
+4. [x] Creem adapter and API integration tests; sandbox store with Pro/Agency
+       products and checkout session created
+5. [x] Docs update; live store claim and production env remain a user step

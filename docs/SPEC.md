@@ -195,6 +195,9 @@ Later add-ons: human audit / VPAT pack.
 - **v1.18** — trusted-proxy per-IP limits, lead notification emails, admin
   users/projects and lead CSV export, CLI/MCP site crawl, `meta-refresh` and
   `aria-hidden-focus` rules, immediate regression alert emails (done)
+- **v1.19** — Creem billing integration (Merchant of Record, Serbia-friendly):
+  checkout, customer portal, HMAC webhook and subscription lifecycle handling;
+  Stripe remains as optional legacy provider (done)
 
 ## 11. Non-goals
 
