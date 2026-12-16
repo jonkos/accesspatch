@@ -92,6 +92,8 @@ describe('InMemoryRepository', () => {
     });
     expect(user.email).toBe('alice@example.com');
     expect((await repo.getUserByEmail('alice@example.com'))?.passwordHash).toBe('hash');
+    expect(await repo.updateUserPassword(user.id, 'hash2')).toBe(true);
+    expect((await repo.getUserByEmail('alice@example.com'))?.passwordHash).toBe('hash2');
 
     const session = await repo.createSession({
       userId: user.id,

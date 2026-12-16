@@ -377,6 +377,13 @@ export class InMemoryRepository implements Repository {
     return null;
   }
 
+  async updateUserPassword(userId: string, passwordHash: string): Promise<boolean> {
+    const record = this.users.get(userId);
+    if (!record) return false;
+    record.passwordHash = passwordHash;
+    return true;
+  }
+
   async createSession(input: {
     userId: string;
     tokenHash: string;

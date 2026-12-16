@@ -42,6 +42,7 @@ import {
   verifyPassword,
   type AuthContext,
 } from './auth.js';
+import { FixedWindowRateLimiter } from './rate-limit.js';
 
 export interface AppOptions {
   repo: Repository;
@@ -57,6 +58,7 @@ export interface AppOptions {
   billingClient?: BillingClient;
   publicUrl?: string;
   allowRegistration?: boolean;
+  authRateLimit?: { windowMs?: number; max?: number };
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -98,6 +100,11 @@ const registerSchema = z.object({
 const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(1),
+});
+
+const passwordSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: z.string().min(8),
 });
 
 const memberRoleSchema = z.enum(['owner', 'editor', 'viewer']);
@@ -174,6 +181,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       for (const target of targets) ids.push(target.id);
     }
     return ids;
+  }
+
+  const authLimiter = new FixedWindowRateLimiter({
+    windowMs: options.authRateLimit?.windowMs ?? 10 * 60 * 1000,
+    max: options.authRateLimit?.max ?? 30,
+  });
+
+  function rateLimitAuth(request: FastifyRequest, reply: FastifyReply): boolean {
+    const result = authLimiter.check(`${request.url.split('?')[0]}:${request.ip}`);
+    if (result.allowed) return false;
+    reply.header('retry-after', String(result.retryAfterSeconds ?? 60));
+    reply.code(429).send({ error: 'Too many attempts. Try again later.' });
+    return true;
   }
 
   // Keep the raw body so GitHub webhook signatures can be verified.
@@ -254,6 +274,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   // Auth
   app.post<{ Body: unknown }>('/api/auth/register', async (request, reply) => {
+    if (rateLimitAuth(request, reply)) return;
     if (options.allowRegistration === false) {
       return reply.code(403).send({ error: 'Registration is disabled' });
     }
@@ -278,6 +299,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   });
 
   app.post<{ Body: unknown }>('/api/auth/login', async (request, reply) => {
+    if (rateLimitAuth(request, reply)) return;
     const parsed = loginSchema.safeParse(request.body);
     if (!parsed.success) return badRequest(reply, parsed.error.flatten());
     const email = parsed.data.email.trim().toLowerCase();
@@ -317,6 +339,20 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (!auth || auth.kind === 'open' || auth.kind === 'anonymous') return { kind: 'open' };
     if (auth.kind === 'admin') return { kind: 'admin' };
     return { kind: 'user', user: { id: auth.userId, email: auth.email, name: auth.name } };
+  });
+
+  app.post<{ Body: unknown }>('/api/auth/password', async (request, reply) => {
+    if (request.auth?.kind !== 'user') {
+      return reply.code(400).send({ error: 'Only user sessions can change the password' });
+    }
+    const parsed = passwordSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    const record = await repo.getUserByEmail(request.auth.email);
+    if (!record || !verifyPassword(parsed.data.currentPassword, record.passwordHash)) {
+      return reply.code(401).send({ error: 'Current password is incorrect' });
+    }
+    await repo.updateUserPassword(record.id, hashPassword(parsed.data.newPassword));
+    return { ok: true };
   });
 
   // Projects

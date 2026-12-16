@@ -33,6 +33,11 @@ Exempt from credentials:
 | POST | `/api/auth/login` | `{ "email", "password" }` | `{ user, token }`, 401 on bad credentials |
 | POST | `/api/auth/logout` | — | deletes the current session |
 | GET | `/api/auth/me` | — | `{ kind: "user" \| "admin" \| "open", user? }` |
+| POST | `/api/auth/password` | `{ "currentPassword", "newPassword" (8+) }` | user session only; 401 on wrong current password |
+
+`POST /api/auth/register` and `POST /api/auth/login` are rate limited per IP
+(default 30 attempts per 10 minutes) and answer `429` with a `Retry-After`
+header when the limit is exceeded.
 
 ### Project roles
 

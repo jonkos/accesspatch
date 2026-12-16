@@ -198,6 +198,7 @@ export interface Repository {
   createUser(input: { email: string; name?: string | null; passwordHash: string }): Promise<User>;
   getUser(id: string): Promise<User | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;
+  updateUserPassword(userId: string, passwordHash: string): Promise<boolean>;
   createSession(input: {
     userId: string;
     tokenHash: string;

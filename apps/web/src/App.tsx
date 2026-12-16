@@ -1,6 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, getToken, setToken, UnauthorizedError } from './api';
-import type { IssueRecord, Project, ReportRecord, Scan, Target, FixRecord } from './types';
+import type {
+  IssueRecord,
+  Project,
+  ProjectMember,
+  ReportRecord,
+  Scan,
+  Target,
+  FixRecord,
+} from './types';
 
 type IssueFilter = 'all' | 'open' | 'fixed' | 'regressed';
 
@@ -16,6 +24,9 @@ function formatDate(value: string | null | undefined): string {
 export default function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
+  const [members, setMembers] = useState<ProjectMember[]>([]);
+  const [newMemberEmail, setNewMemberEmail] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState<ProjectMember['role']>('viewer');
   const [targets, setTargets] = useState<Target[]>([]);
   const [target, setTarget] = useState<Target | null>(null);
   const [issues, setIssues] = useState<IssueRecord[]>([]);
@@ -107,7 +118,43 @@ export default function App() {
       setNotice(null);
       setBrandNameInput(next.brandName ?? '');
       setBrandColorInput(next.brandColor ?? '');
-      setTargets(await api.listTargets(next.id));
+      const [targetList, memberList] = await Promise.all([
+        api.listTargets(next.id),
+        api.listMembers(next.id),
+      ]);
+      setTargets(targetList);
+      setMembers(memberList);
+    });
+  }
+
+  function handleAddMember(event: FormEvent): void {
+    event.preventDefault();
+    if (!project) return;
+    const email = newMemberEmail.trim();
+    if (!email) return;
+    void guard(async () => {
+      const member = await api.addMember(project.id, email, newMemberRole);
+      setMembers((prev) => [...prev, member]);
+      setNewMemberEmail('');
+      setNotice(`Added ${member.email} as ${member.role}.`);
+    });
+  }
+
+  function handleMemberRole(userId: string, role: ProjectMember['role']): void {
+    if (!project) return;
+    void guard(async () => {
+      const member = await api.updateMember(project.id, userId, role);
+      setMembers((prev) => prev.map((item) => (item.userId === userId ? member : item)));
+      setNotice(`Updated ${member.email} to ${member.role}.`);
+    });
+  }
+
+  function handleRemoveMember(userId: string): void {
+    if (!project) return;
+    void guard(async () => {
+      await api.removeMember(project.id, userId);
+      setMembers((prev) => prev.filter((item) => item.userId !== userId));
+      setNotice('Member removed.');
     });
   }
 
@@ -362,6 +409,7 @@ export default function App() {
   function resetToProjects(): void {
     setProject(null);
     setTarget(null);
+    setMembers([]);
     setTargets([]);
     setIssues([]);
     setScans([]);
@@ -635,6 +683,84 @@ export default function App() {
                     Add target
                   </button>
                 </div>
+              </form>
+            </section>
+
+            <section className="panel">
+              <h2>Members</h2>
+              {members.length === 0 ? (
+                <p className="muted">No members yet.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Role</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {members.map((member) => (
+                      <tr key={member.userId}>
+                        <td>
+                          {member.email}
+                          {member.name ? <div className="muted small">{member.name}</div> : null}
+                        </td>
+                        <td>
+                          <select
+                            aria-label={`Role for ${member.email}`}
+                            value={member.role}
+                            onChange={(event) =>
+                              handleMemberRole(
+                                member.userId,
+                                event.target.value as ProjectMember['role'],
+                              )
+                            }
+                          >
+                            <option value="owner">owner</option>
+                            <option value="editor">editor</option>
+                            <option value="viewer">viewer</option>
+                          </select>
+                        </td>
+                        <td className="right">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => handleRemoveMember(member.userId)}
+                          >
+                            Remove
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <form onSubmit={handleAddMember} className="row" style={{ marginTop: '14px' }}>
+                <label htmlFor="member-email">Add member by email</label>
+                <input
+                  id="member-email"
+                  type="email"
+                  value={newMemberEmail}
+                  onChange={(event) => setNewMemberEmail(event.target.value)}
+                  placeholder="teammate@example.com"
+                  required
+                />
+                <label htmlFor="member-role">Role</label>
+                <select
+                  id="member-role"
+                  value={newMemberRole}
+                  onChange={(event) =>
+                    setNewMemberRole(event.target.value as ProjectMember['role'])
+                  }
+                >
+                  <option value="viewer">viewer</option>
+                  <option value="editor">editor</option>
+                  <option value="owner">owner</option>
+                </select>
+                <button type="submit" className="btn btn-primary btn-sm">
+                  Add member
+                </button>
               </form>
             </section>
 

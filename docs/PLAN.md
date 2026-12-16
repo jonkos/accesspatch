@@ -68,3 +68,11 @@ hosted SaaS-ready).
 4. [x] Dashboard: login/register UI with session token
 5. [x] Branding: logo and favicon applied to site and dashboard
 6. [x] Docs/site update, final build/tests/CI
+
+## v1.5 — auth hardening and team management
+
+1. [x] Auth rate limiting for login/register
+2. [x] Password change endpoint + store updateUserPassword
+3. [x] Dashboard project members management UI
+4. [x] E2E test for dashboard registration flow
+5. [x] Docs/site update, final build/tests/CI

@@ -487,6 +487,14 @@ export class PostgresRepository implements Repository {
     return res.rows[0] ? mapUserRecord(res.rows[0]) : null;
   }
 
+  async updateUserPassword(userId: string, passwordHash: string): Promise<boolean> {
+    const res = await this.pool.query('update users set password_hash = $2 where id = $1', [
+      userId,
+      passwordHash,
+    ]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
   async createSession(input: {
     userId: string;
     tokenHash: string;

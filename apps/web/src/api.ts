@@ -1,4 +1,12 @@
-import type { FixRecord, IssueRecord, Project, ReportRecord, Scan, Target } from './types';
+import type {
+  FixRecord,
+  IssueRecord,
+  Project,
+  ProjectMember,
+  ReportRecord,
+  Scan,
+  Target,
+} from './types';
 
 const TOKEN_KEY = 'accesspatch_token';
 
@@ -78,6 +86,20 @@ export const api = {
 
   listTargets: (projectId: string) =>
     request<Target[]>(`/api/projects/${projectId}/targets`),
+  listMembers: (projectId: string) =>
+    request<ProjectMember[]>(`/api/projects/${projectId}/members`),
+  addMember: (projectId: string, email: string, role: string) =>
+    request<ProjectMember>(`/api/projects/${projectId}/members`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role }),
+    }),
+  updateMember: (projectId: string, userId: string, role: string) =>
+    request<ProjectMember>(`/api/projects/${projectId}/members/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ role }),
+    }),
+  removeMember: (projectId: string, userId: string) =>
+    request<void>(`/api/projects/${projectId}/members/${userId}`, { method: 'DELETE' }),
   createTarget: (
     projectId: string,
     input: {

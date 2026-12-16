@@ -9,6 +9,15 @@ export interface Project {
   createdAt: string;
 }
 
+export interface ProjectMember {
+  projectId: string;
+  userId: string;
+  role: 'owner' | 'editor' | 'viewer';
+  email: string;
+  name: string | null;
+  createdAt: string;
+}
+
 export type TargetSchedule = 'manual' | 'daily' | 'weekly';
 
 export interface Target {

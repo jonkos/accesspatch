@@ -73,6 +73,81 @@ describe('User accounts and project access', () => {
     expect(afterLogout.statusCode).toBe(401);
   });
 
+  it('changes the password and rejects the old one afterwards', async () => {
+    const user = await register('changer@example.com');
+
+    const wrong = await app.inject({
+      method: 'POST',
+      url: '/api/auth/password',
+      headers: bearer(user.token),
+      payload: { currentPassword: 'wrong-password', newPassword: 'newpassword123' },
+    });
+    expect(wrong.statusCode).toBe(401);
+
+    const ok = await app.inject({
+      method: 'POST',
+      url: '/api/auth/password',
+      headers: bearer(user.token),
+      payload: { currentPassword: 'password123', newPassword: 'newpassword123' },
+    });
+    expect(ok.statusCode).toBe(200);
+
+    const oldLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'changer@example.com', password: 'password123' },
+    });
+    expect(oldLogin.statusCode).toBe(401);
+
+    const newLogin = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { email: 'changer@example.com', password: 'newpassword123' },
+    });
+    expect(newLogin.statusCode).toBe(200);
+  });
+
+  it('rate limits repeated login attempts', async () => {
+    const limitedRepo = new InMemoryRepository();
+    const limitedApp = await buildApp({
+      repo: limitedRepo,
+      token: 'admin-token',
+      webDir: null,
+      authRateLimit: { windowMs: 60000, max: 2 },
+    });
+
+    try {
+      await limitedApp.inject({
+        method: 'POST',
+        url: '/api/auth/register',
+        payload: { email: 'rl@example.com', password: 'password123' },
+      });
+
+      const first = await limitedApp.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'rl@example.com', password: 'wrong-password' },
+      });
+      const second = await limitedApp.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'rl@example.com', password: 'wrong-password' },
+      });
+      const third = await limitedApp.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { email: 'rl@example.com', password: 'wrong-password' },
+      });
+
+      expect(first.statusCode).toBe(401);
+      expect(second.statusCode).toBe(401);
+      expect(third.statusCode).toBe(429);
+      expect(third.headers['retry-after']).toBeTruthy();
+    } finally {
+      await limitedApp.close();
+    }
+  });
+
   it('isolates projects per user and enforces roles', async () => {
     const alice = await register('owner@example.com');
     await register('other@example.com');

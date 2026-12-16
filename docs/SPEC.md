@@ -164,6 +164,8 @@ Later add-ons: human audit / VPAT pack.
 - **v1.4** — user accounts and sessions, per-project membership with
   owner/editor/viewer roles, guarded API routes, login/register UI, logo and
   favicon (done)
+- **v1.5** — auth rate limiting, password change, dashboard members UI,
+  registration e2e test, site/dashboard redesign (done)
 
 ## 11. Non-goals
 
