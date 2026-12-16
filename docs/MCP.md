@@ -1,7 +1,8 @@
 # MCP server
 
-`@accesspatch/mcp` runs an [MCP](https://modelcontextprotocol.io/) server over
-stdio so AI coding agents can scan and fix accessibility issues locally.
+`@accesspatch/mcp` ([npm](https://www.npmjs.com/package/@accesspatch/mcp)) runs an
+[MCP](https://modelcontextprotocol.io/) server over stdio so AI coding agents can
+scan and fix accessibility issues locally.
 
 It is a local tool package: it does not require an AccessPatch account, API
 server or database, and it only sees the HTML or URL you give it. Every fix is

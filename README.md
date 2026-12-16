@@ -48,7 +48,8 @@ AccessPatch does the fixing in your repository:
   robots.txt
 - **MCP server** (`packages/mcp`): stdio server with `scan_url`, `scan_site`,
   `scan_html`, `fix_html`, `list_fixes` and `list_rules` tools for AI coding
-  agents ([docs/MCP.md](docs/MCP.md)); publishable as `@accesspatch/mcp`
+  agents ([docs/MCP.md](docs/MCP.md)); published on npm as
+  [`@accesspatch/mcp`](https://www.npmjs.com/package/@accesspatch/mcp)
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
   `fixHtmlLang` sets `lang` when an explicit language is provided;
   `fixDocumentTitle` adds or fills `<title>`; `fixIframeTitle` adds iframe titles;
