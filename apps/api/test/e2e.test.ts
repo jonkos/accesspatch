@@ -84,6 +84,12 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('heading', { name: 'Recent activity', exact: true }).waitFor();
       await page.getByText('project.created', { exact: true }).waitFor();
 
+      await page.getByLabel('Frequency').selectOption('weekly');
+      await page.getByRole('button', { name: 'Save digest settings', exact: true }).click();
+      await page.getByText('Digest frequency set to weekly.').waitFor();
+      await page.getByRole('button', { name: 'Send digest now', exact: true }).click();
+      await page.getByText('Digest sent to 1 member(s).', { exact: true }).waitFor();
+
       await page.getByRole('button', { name: 'Account', exact: true }).click();
       await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
       await page.getByText(/Signed in as e2e-/).waitFor();

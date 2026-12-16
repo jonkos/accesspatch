@@ -6,6 +6,8 @@ export interface Project {
   plan: 'free' | 'pro' | 'agency';
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  digestFrequency: 'off' | 'daily' | 'weekly';
+  digestLastSentAt: string | null;
   createdAt: string;
 }
 

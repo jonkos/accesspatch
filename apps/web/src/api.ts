@@ -111,10 +111,20 @@ export const api = {
   getProject: (id: string) => request<Project>(`/api/projects/${id}`),
   updateProject: (
     id: string,
-    patch: { name?: string; brandName?: string | null; brandColor?: string | null },
+    patch: {
+      name?: string;
+      brandName?: string | null;
+      brandColor?: string | null;
+      digestFrequency?: 'off' | 'daily' | 'weekly';
+    },
   ) => request<Project>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   getUsage: (projectId: string) =>
     request<Usage>(`/api/projects/${projectId}/usage`),
+  sendDigest: (projectId: string) =>
+    request<{ sent: number; failed: number; summary: unknown }>(
+      `/api/projects/${projectId}/digest`,
+      { method: 'POST' },
+    ),
   listAudit: (projectId: string, limit = 25) =>
     request<AuditEvent[]>(`/api/projects/${projectId}/audit?limit=${limit}`),
   createCheckout: (projectId: string, plan: 'pro' | 'agency') =>

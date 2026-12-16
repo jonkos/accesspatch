@@ -66,6 +66,8 @@ function describeAuditEvent(event: AuditEvent): string {
       return `Removed ${text('email')}`;
     case 'plan.changed':
       return `Plan ${text('from')} → ${text('to')}`;
+    case 'digest.sent':
+      return `Digest sent to ${count('recipients')} member(s): ${count('newIssues')} new, ${count('fixedIssues')} fixed, ${count('regressedIssues')} regressed`;
     case 'pull_request.opened':
       return `Opened pull request with ${count('fixesRecorded')} fix(es)`;
     case 'wordpress.applied':
@@ -105,6 +107,8 @@ export default function App() {
   const [newProjectName, setNewProjectName] = useState('');
   const [brandNameInput, setBrandNameInput] = useState('');
   const [brandColorInput, setBrandColorInput] = useState('');
+  const [digestFrequencyInput, setDigestFrequencyInput] =
+    useState<Project['digestFrequency']>('off');
   const [newTargetName, setNewTargetName] = useState('');
   const [newTargetUrl, setNewTargetUrl] = useState('');
   const [newTargetSchedule, setNewTargetSchedule] = useState<Target['schedule']>('manual');
@@ -210,6 +214,7 @@ export default function App() {
       setNotice(null);
       setBrandNameInput(next.brandName ?? '');
       setBrandColorInput(next.brandColor ?? '');
+      setDigestFrequencyInput(next.digestFrequency ?? 'off');
       const [targetList, memberList, inviteList, usageData, auditList] = await Promise.all([
         api.listTargets(next.id),
         api.listMembers(next.id),
@@ -491,6 +496,31 @@ export default function App() {
     void guard(async () => {
       const { url } = await api.createCheckout(project.id, plan);
       window.location.assign(url);
+    });
+  }
+
+  function handleSaveDigest(event: FormEvent): void {
+    event.preventDefault();
+    if (!project) return;
+    void guard(async () => {
+      const updated = await api.updateProject(project.id, {
+        digestFrequency: digestFrequencyInput,
+      });
+      setProject(updated);
+      await refreshAudit(project.id);
+      setNotice(`Digest frequency set to ${updated.digestFrequency}.`);
+    });
+  }
+
+  function handleSendDigest(): void {
+    if (!project) return;
+    void guard(async () => {
+      const result = await api.sendDigest(project.id);
+      setProject(await api.getProject(project.id));
+      await refreshAudit(project.id);
+      setNotice(
+        `Digest sent to ${result.sent} member(s)${result.failed ? `, ${result.failed} failed` : ''}.`,
+      );
     });
   }
 
@@ -1325,6 +1355,42 @@ export default function App() {
                   </button>
                 )}
               </div>
+            </section>
+
+            <section className="panel">
+              <h2>Email digests</h2>
+              <p className="muted small">
+                Send project members a summary of new, fixed and regressed issues. Scheduled
+                digests run from the worker; a manual digest sends immediately.
+              </p>
+              <form onSubmit={handleSaveDigest} className="row">
+                <label htmlFor="digest-frequency">Frequency</label>
+                <select
+                  id="digest-frequency"
+                  value={digestFrequencyInput}
+                  onChange={(event) =>
+                    setDigestFrequencyInput(event.target.value as Project['digestFrequency'])
+                  }
+                >
+                  <option value="off">Off</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
+                  Save digest settings
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={handleSendDigest}
+                  disabled={loading}
+                >
+                  Send digest now
+                </button>
+              </form>
+              <p className="muted small">
+                Last digest: {project.digestLastSentAt ? formatDate(project.digestLastSentAt) : 'never'}
+              </p>
             </section>
 
             <section className="panel">
