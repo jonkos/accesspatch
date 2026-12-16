@@ -224,8 +224,8 @@ webhooks.
 - `POST /api/projects/:id/billing-portal` → `{ "url": "<provider customer portal URL>" }`
 - `POST /api/creem/webhook` → verified with `creem-signature` (HMAC-SHA256);
   Creem events mapped to plan changes: `checkout.completed` (upgrade),
-  `subscription.active` / `subscription.paid` / `subscription.updated` (keep or
-  update the plan), `subscription.canceled` / `subscription.expired` /
+  `subscription.active` / `subscription.trialing` / `subscription.paid` /
+  `subscription.update` (keep or update the plan), `subscription.canceled` / `subscription.expired` /
   `subscription.paused` / `subscription.past_due` / `subscription.unpaid`
   (downgrade to free).
 - Legacy Stripe mode uses `POST /api/stripe/webhook` with `stripe-signature`.

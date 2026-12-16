@@ -95,8 +95,9 @@ Integrations (all optional):
 ## Webhooks
 
 - **Creem** → `POST {PUBLIC_URL}/api/creem/webhook`; subscribe to
-  `checkout.completed`, `subscription.active`, `subscription.paid`,
-  `subscription.updated`, `subscription.canceled`, `subscription.scheduled_cancel`,
+  `checkout.completed`, `subscription.active`, `subscription.trialing`,
+  `subscription.paid`, `subscription.update`, `subscription.canceled`,
+  `subscription.scheduled_cancel`,
   `subscription.paused`, `subscription.past_due`, `subscription.unpaid` and
   `subscription.expired`. Signing secret goes in `CREEM_WEBHOOK_SECRET`.
 - **Stripe** (legacy) → `POST {PUBLIC_URL}/api/stripe/webhook`, events
