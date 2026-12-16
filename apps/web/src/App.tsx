@@ -375,9 +375,13 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <div className="container topbar-inner">
-          <button type="button" className="brand linklike" onClick={resetToProjects}>
-            <img className="brand-logo" src="./logo.svg" alt="" width={30} height={30} />
-            AccessPatch
+          <button
+            type="button"
+            className="brand"
+            onClick={resetToProjects}
+            aria-label="AccessPatch dashboard"
+          >
+            <img className="brand-logo" src="./logo.svg" alt="" width={42} height={42} />
           </button>
           <div className="topbar-actions">
             <span className="crumb">

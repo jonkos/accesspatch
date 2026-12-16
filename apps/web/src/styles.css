@@ -1,16 +1,16 @@
 :root {
-  --bg: #f6f8fb;
+  --bg: #f5f3ef;
   --panel: #ffffff;
-  --text: #0f172a;
-  --muted: #475569;
-  --border: #e2e8f0;
-  --accent: #4f46e5;
-  --accent-dark: #3730a3;
-  --accent-soft: #eef2ff;
-  --danger: #b91c1c;
-  --ok: #0f766e;
-  --radius: 12px;
-  --shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.05);
+  --text: #2b2a29;
+  --muted: #5a5855;
+  --border: #ddd9d1;
+  --accent: #3b5691;
+  --accent-dark: #2f4677;
+  --accent-soft: #eaeff8;
+  --danger: #9f2d1f;
+  --ok: #2f6b4f;
+  --radius: 4px;
+  --shadow: 0 1px 2px rgba(43, 42, 41, 0.05);
 }
 
 * {
@@ -19,7 +19,7 @@
 
 body {
   margin: 0;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;
@@ -76,23 +76,22 @@ code {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  height: 58px;
+  height: 66px;
 }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  font-weight: 700;
-  color: var(--text);
-  font-size: 1rem;
+  padding: 3px;
+  border: 0;
+  background: none;
+  cursor: pointer;
 }
 
 .brand-logo {
-  width: 30px;
-  height: 30px;
+  width: 42px;
+  height: 42px;
   display: block;
-  border-radius: 7px;
 }
 
 .topbar-actions {
@@ -156,7 +155,7 @@ code {
   display: inline-block;
   padding: 10px 16px;
   border: 1px solid transparent;
-  border-radius: 9px;
+  border-radius: 4px;
   font: inherit;
   font-weight: 600;
   font-size: 0.93rem;
@@ -226,7 +225,7 @@ select {
   font: inherit;
   padding: 9px 11px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: 4px;
   background: #fff;
   color: var(--text);
   min-width: 0;
@@ -266,7 +265,7 @@ select:focus,
 .alert {
   margin-bottom: 16px;
   padding: 12px 14px;
-  border-radius: 10px;
+  border-radius: 4px;
   font-size: 0.93rem;
 }
 
@@ -313,7 +312,7 @@ tr:last-child td {
 .badge {
   display: inline-block;
   padding: 2px 8px;
-  border-radius: 999px;
+  border-radius: 3px;
   font-size: 0.78rem;
   font-weight: 600;
   background: var(--accent-soft);
