@@ -22,6 +22,19 @@ export interface Usage {
   scans24h: { used: number; limit: number };
 }
 
+export interface AuditEvent {
+  id: string;
+  projectId: string;
+  actorType: 'user' | 'admin' | 'system';
+  actorId: string | null;
+  actorEmail: string | null;
+  action: string;
+  entityType: string | null;
+  entityId: string | null;
+  metadata: Record<string, unknown> | null;
+  createdAt: string;
+}
+
 export interface ProjectMember {
   projectId: string;
   userId: string;

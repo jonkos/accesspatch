@@ -81,6 +81,8 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('button', { name: 'Account project', exact: true }).click();
       await page.getByRole('heading', { name: 'Account project', exact: true }).waitFor();
       await page.getByText(/targets 0\/1/).waitFor();
+      await page.getByRole('heading', { name: 'Recent activity', exact: true }).waitFor();
+      await page.getByText('project.created', { exact: true }).waitFor();
 
       await page.getByRole('button', { name: 'Account', exact: true }).click();
       await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, getToken, setToken, UnauthorizedError } from './api';
 import type {
+  AuditEvent,
   IssueRecord,
   Project,
   ProjectMember,
@@ -23,6 +24,51 @@ function formatDate(value: string | null | undefined): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
+function describeAuditEvent(event: AuditEvent): string {
+  const m = event.metadata ?? {};
+  const text = (key: string) => (typeof m[key] === 'string' ? (m[key] as string) : '');
+  const count = (key: string) => (typeof m[key] === 'number' ? (m[key] as number) : 0);
+  const fields = Array.isArray(m.fields) ? m.fields.join(', ') : '';
+  switch (event.action) {
+    case 'project.created':
+      return `Created project "${text('name')}"`;
+    case 'project.updated':
+      return `Updated project${fields ? ` (${fields})` : ''}`;
+    case 'target.created':
+      return `Added target "${text('name')}" (${text('schedule')})`;
+    case 'target.updated':
+      return `Updated target${fields ? ` (${fields})` : ''}`;
+    case 'target.deleted':
+      return `Deleted target "${text('name')}"`;
+    case 'scan.completed':
+      return `Scanned ${text('targetName')}: ${count('issues')} issue(s)`;
+    case 'scan.failed':
+      return `Scan failed for ${text('targetName')}`;
+    case 'fix.created':
+      return `Proposed fix for ${text('ruleId')}`;
+    case 'fix.updated':
+      return `Fix marked ${text('status')}`;
+    case 'report.created':
+      return `Generated ${text('standard')} report`;
+    case 'member.added':
+      return `Added ${text('email')} as ${text('role')}`;
+    case 'member.updated':
+      return `Changed ${text('email')} to ${text('role')}`;
+    case 'member.removed':
+      return `Removed ${text('email')}`;
+    case 'plan.changed':
+      return `Plan ${text('from')} → ${text('to')}`;
+    case 'pull_request.opened':
+      return `Opened pull request with ${count('fixesRecorded')} fix(es)`;
+    case 'wordpress.applied':
+      return `Applied ${count('applied')} WordPress page(s)`;
+    case 'shopify.applied':
+      return `Applied ${count('applied')} Shopify page(s)`;
+    default:
+      return event.entityType ? `${event.entityType} ${event.entityId ?? ''}`.trim() : '';
+  }
+}
+
 export default function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
@@ -30,6 +76,7 @@ export default function App() {
   const [newMemberEmail, setNewMemberEmail] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<ProjectMember['role']>('viewer');
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [showAccount, setShowAccount] = useState(false);
   const [accountEmail, setAccountEmail] = useState('');
   const [accountName, setAccountName] = useState('');
@@ -125,6 +172,10 @@ export default function App() {
     setReports(reportList);
   }
 
+  async function refreshAudit(projectId: string): Promise<void> {
+    setAuditEvents(await api.listAudit(projectId, 25));
+  }
+
   function handleOpenProject(next: Project): void {
     void guard(async () => {
       setProject(next);
@@ -132,14 +183,16 @@ export default function App() {
       setNotice(null);
       setBrandNameInput(next.brandName ?? '');
       setBrandColorInput(next.brandColor ?? '');
-      const [targetList, memberList, usageData] = await Promise.all([
+      const [targetList, memberList, usageData, auditList] = await Promise.all([
         api.listTargets(next.id),
         api.listMembers(next.id),
         api.getUsage(next.id),
+        api.listAudit(next.id, 25),
       ]);
       setTargets(targetList);
       setMembers(memberList);
       setUsage(usageData);
+      setAuditEvents(auditList);
     });
   }
 
@@ -224,6 +277,7 @@ export default function App() {
         ]);
         setTargets(targetList);
         setUsage(usageData);
+        await refreshAudit(project.id);
       }
       setNotice('Target deleted.');
     });
@@ -238,6 +292,7 @@ export default function App() {
       const member = await api.addMember(project.id, email, newMemberRole);
       setMembers((prev) => [...prev, member]);
       setNewMemberEmail('');
+      await refreshAudit(project.id);
       setNotice(`Added ${member.email} as ${member.role}.`);
     });
   }
@@ -247,6 +302,7 @@ export default function App() {
     void guard(async () => {
       const member = await api.updateMember(project.id, userId, role);
       setMembers((prev) => prev.map((item) => (item.userId === userId ? member : item)));
+      await refreshAudit(project.id);
       setNotice(`Updated ${member.email} to ${member.role}.`);
     });
   }
@@ -256,6 +312,7 @@ export default function App() {
     void guard(async () => {
       await api.removeMember(project.id, userId);
       setMembers((prev) => prev.filter((item) => item.userId !== userId));
+      await refreshAudit(project.id);
       setNotice('Member removed.');
     });
   }
@@ -407,6 +464,7 @@ export default function App() {
         brandColor: brandColorInput.trim() || null,
       });
       setProject(updated);
+      await refreshAudit(project.id);
       setNotice('Project branding saved.');
     });
   }
@@ -445,6 +503,7 @@ export default function App() {
       setNewTargetBranch('');
       setTargets((prev) => [...prev, created]);
       setUsage(await api.getUsage(project.id));
+      await refreshAudit(project.id);
     });
   }
 
@@ -555,6 +614,7 @@ export default function App() {
         setAccountEmail('');
         setAccountName('');
         setSessions([]);
+        setAuditEvents([]);
         setAuthMode('login');
         setNotice('Signed out.');
       });
@@ -565,6 +625,7 @@ export default function App() {
     setTarget(null);
     setMembers([]);
     setUsage(null);
+    setAuditEvents([]);
     setTargets([]);
     setIssues([]);
     setScans([]);
@@ -911,6 +972,11 @@ export default function App() {
             onBack={() => {
               setTarget(null);
               setIssueFilter('all');
+              if (project) {
+                void guard(async () => {
+                  await refreshAudit(project.id);
+                });
+              }
             }}
             onFilterChange={handleFilterChange}
             onStandardChange={setReportStandard}
@@ -1172,6 +1238,37 @@ export default function App() {
                   </button>
                 )}
               </div>
+            </section>
+
+            <section className="panel">
+              <h2>Recent activity</h2>
+              {auditEvents.length === 0 ? (
+                <p className="muted">No activity yet.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>When</th>
+                      <th>Who</th>
+                      <th>Action</th>
+                      <th>Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {auditEvents.map((event) => (
+                      <tr key={event.id}>
+                        <td>{formatDate(event.createdAt)}</td>
+                        <td>
+                          {event.actorEmail ??
+                            (event.actorType === 'admin' ? 'Admin token' : 'System')}
+                        </td>
+                        <td className="mono small">{event.action}</td>
+                        <td>{describeAuditEvent(event)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
             </section>
 
             <section className="panel">

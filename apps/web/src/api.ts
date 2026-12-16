@@ -1,4 +1,5 @@
 import type {
+  AuditEvent,
   FixRecord,
   IssueRecord,
   Project,
@@ -113,6 +114,8 @@ export const api = {
   ) => request<Project>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
   getUsage: (projectId: string) =>
     request<Usage>(`/api/projects/${projectId}/usage`),
+  listAudit: (projectId: string, limit = 25) =>
+    request<AuditEvent[]>(`/api/projects/${projectId}/audit?limit=${limit}`),
   createCheckout: (projectId: string, plan: 'pro' | 'agency') =>
     request<{ url: string }>(`/api/projects/${projectId}/checkout`, {
       method: 'POST',
