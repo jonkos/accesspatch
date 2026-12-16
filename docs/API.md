@@ -92,8 +92,8 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 - `GET /api/public/scan/:token` — returns the stored result with `shareToken`;
   `404` for an unknown token. Per-IP rate limited (60 / 10 minutes).
 - `POST /api/public/scan/:token/email` — body `{ "email": "you@example.com" }`;
-  saves the lead on the stored scan and returns `204`. Per-IP rate limited
-  (5 / 10 minutes).
+  saves the lead on the stored scan and returns `{ "ok": true }`. Per-IP rate
+  limited (5 / 10 minutes).
 - `POST /api/public/analytics/pageview` — body `{ "path": "/", "referrer"?: "…", "site"?: "website" }`;
   records one anonymous pageview and returns `204`; `path` must start with `/`.
   Per-IP rate limited (120 / 10 minutes).
@@ -106,7 +106,7 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
   (no sign-in required); the token route reloads a shared result.
 - `GET /api/admin/analytics?days=30` — admin/open only; returns totals (scans,
   pageviews, leads, conversion rate), per-day counts, top hosts, top pages and
-  recent leads for the last 1–90 days.
+  recent leads for the last 1–365 days (default 30).
 
 All public endpoints are rate-limited per IP (in-memory, per-process).
 
