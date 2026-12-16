@@ -32,6 +32,9 @@ AccessPatch does the fixing in your repository:
   `input-image-alt`
 - **Playwright + axe-core URL scanner** (`packages/scanner`): renders pages in
   headless Chromium and runs axe-core, mapped to WCAG issues
+- **Public scan demo**: `/scan` page and `POST /api/public/scan` — no account
+  needed; scans one public URL with static rules, rate-limited per IP, with
+  SSRF-safe URL validation and redirect checks
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
   `fixHtmlLang` sets `lang` when an explicit language is provided;
   `fixDocumentTitle` adds or fills `<title>`; `fixIframeTitle` adds iframe titles;
@@ -243,6 +246,8 @@ docs/GITHUB_APP.md GitHub App setup
   scans, fixes, HTML reports and audit log in CSV + JSON (done)
 - **v1.13** — dashboard visual refresh matched to the site, onboarding steps and
   empty/demo states for new workspaces (done)
+- **v1.14** — public no-login scan: `/scan` page, rate-limited `POST /api/public/scan`
+  with SSRF-safe URL checks and static rule summary (done)
 
 ## License
 

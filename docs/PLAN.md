@@ -143,3 +143,11 @@ hosted SaaS-ready).
 3. [x] e2e assertions for onboarding/demo and empty target state; refreshed
        dashboard screenshot for the landing site
 4. [x] Docs/site update, final build/tests/CI
+
+## v1.14 — public scan demo
+
+1. [x] SSRF-safe public URL fetch (protocol, port, DNS/private range checks,
+       redirect validation, size and timeout caps)
+2. [x] `POST /api/public/scan` with per-IP rate limiting and static-rule summary
+3. [x] Public `/scan` page with URL form, severity stats, issue table and CTA
+4. [x] API + e2e tests, docs/site update, final build/tests/CI

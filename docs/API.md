@@ -20,6 +20,7 @@ development). Registration can be disabled with `ACCESS_PATCH_REGISTRATION=0`.
 Exempt from credentials:
 
 - `GET /api/health`
+- `POST /api/public/scan` (public demo; rate-limited, static rules only)
 - `POST /api/auth/register`, `POST /api/auth/login`,
   `POST /api/auth/forgot-password`, `POST /api/auth/reset-password`
 - `POST /api/github/webhook` (verified with `X-Hub-Signature-256`)
@@ -80,6 +81,18 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 ## Health
 
 - `GET /api/health` → `{ "ok": true }`
+
+## Public scan
+
+- `POST /api/public/scan` — body `{ "url": "https://example.com" }`; no auth.
+- Fetched HTML is checked with AccessPatch's static rule engine and returns:
+  `{ url, scannedAt, totalIssues, fixableIssues, bySeverity: { critical, serious, moderate, minor }, issues, truncated, fixes }`.
+  `issues` is capped at 50 entries; `fixes` lists matching auto-fixer rule ids.
+- Limits and safety: per-IP rate limit (default 5 scans / 10 minutes, `429` +
+  `Retry-After`), standard HTTP/HTTPS ports only, private/loopback/link-local
+  addresses rejected (including redirect targets), 2 MB response cap, 10 second
+  fetch timeout, HTML responses only. Static rules only — no browser rendering.
+- `GET /scan` serves the dashboard's public scan page (no sign-in required).
 
 ## Projects
 

@@ -183,6 +183,8 @@ Later add-ons: human audit / VPAT pack.
   issues, scans, fixes, HTML reports and audit log in CSV + JSON (done)
 - **v1.13** — dashboard visual refresh matched to the warm site, onboarding
   steps and empty/demo states for new workspaces (done)
+- **v1.14** — public no-login scan demo: `/scan` page, rate-limited
+  `POST /api/public/scan`, SSRF-safe URL validation, static rule summary (done)
 
 ## 11. Non-goals
 

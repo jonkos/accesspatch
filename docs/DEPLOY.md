@@ -138,5 +138,10 @@ Migrations run automatically on API and worker startup and are recorded in
   (each target is guarded against overlapping scans in a single process).
 - Project activity is stored in `audit_events` with actor, action, entity and
   metadata; events are removed when their project is deleted.
+- The public `/scan` page and `POST /api/public/scan` need no account and are
+  rate-limited per IP in memory (5 scans / 10 minutes by default). Private,
+  loopback and link-local addresses and redirects to them are rejected; the
+  demo uses static rules only. If exposed broadly, consider an edge rate limit
+  as well, since the in-memory limiter resets on restart and is per instance.
 - Nothing is auto-merged: source fixes always land as reviewable pull requests
   or stored fix records.
