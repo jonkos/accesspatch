@@ -43,6 +43,7 @@ import {
 import { runScan } from './runner.js';
 import { renderReportPdf } from './pdf.js';
 import { sendProjectDigest } from './digest.js';
+import { buildEvidencePack } from './evidence.js';
 import {
   INVITE_TTL_MS,
   PASSWORD_RESET_TTL_MS,
@@ -848,6 +849,29 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         : 50;
       const offset = Number.isFinite(offsetRaw) ? Math.max(Math.trunc(offsetRaw), 0) : 0;
       return repo.listAuditEvents(project.id, { limit, offset });
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/api/projects/:id/evidence',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'read');
+      if (denied) return;
+      const pack = await buildEvidencePack(repo, project);
+      await recordAudit(request, project.id, 'evidence.exported', 'project', project.id, {
+        filename: pack.filename,
+        reports: pack.manifest.counts.reports,
+        scans: pack.manifest.counts.scans,
+        issues: pack.manifest.counts.issues,
+        auditEvents: pack.manifest.counts.auditEvents,
+      });
+      return reply
+        .type('application/zip')
+        .header('content-disposition', `attachment; filename="${pack.filename}"`)
+        .header('cache-control', 'no-store')
+        .send(Buffer.from(pack.zip));
     },
   );
 
