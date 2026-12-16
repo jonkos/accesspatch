@@ -22,6 +22,7 @@ declare module 'fastify' {
 
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const PASSWORD_RESET_TTL_MS = 30 * 60 * 1000;
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 export function hashPassword(password: string): string {
   const salt = randomBytes(16).toString('hex');
@@ -55,4 +56,12 @@ export function newPasswordResetToken(): string {
 
 export function passwordResetExpiry(now = Date.now()): string {
   return new Date(now + PASSWORD_RESET_TTL_MS).toISOString();
+}
+
+export function newInviteToken(): string {
+  return randomBytes(32).toString('hex');
+}
+
+export function inviteExpiry(now = Date.now()): string {
+  return new Date(now + INVITE_TTL_MS).toISOString();
 }

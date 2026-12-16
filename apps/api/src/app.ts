@@ -35,9 +35,12 @@ import {
 import { runScan } from './runner.js';
 import { renderReportPdf } from './pdf.js';
 import {
+  INVITE_TTL_MS,
   PASSWORD_RESET_TTL_MS,
   hashPassword,
   hashToken,
+  inviteExpiry,
+  newInviteToken,
   newPasswordResetToken,
   newSessionToken,
   passwordResetExpiry,
@@ -48,6 +51,7 @@ import {
 import {
   createConsoleMailer,
   passwordResetEmail,
+  projectInviteEmail,
   type Mailer,
 } from './mailer.js';
 import { FixedWindowRateLimiter } from './rate-limit.js';
@@ -69,6 +73,7 @@ export interface AppOptions {
   authRateLimit?: { windowMs?: number; max?: number };
   mailer?: Mailer;
   passwordResetTtlMs?: number;
+  inviteTtlMs?: number;
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -132,6 +137,12 @@ const memberAddSchema = z.object({
   role: memberRoleSchema.default('viewer'),
 });
 const memberPatchSchema = z.object({ role: memberRoleSchema });
+
+const inviteSchema = z.object({
+  email: z.string().email(),
+  role: memberRoleSchema.default('viewer'),
+});
+const acceptInviteSchema = z.object({ token: z.string().min(16) });
 
 function badRequest(reply: FastifyReply, details: unknown) {
   return reply.code(400).send({ error: 'Invalid request', details });
@@ -671,6 +682,129 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       return reply.code(204).send();
     },
   );
+
+  // Project invitations
+  app.get<{ Params: { id: string } }>('/api/projects/:id/invites', async (request, reply) => {
+    const project = await repo.getProject(request.params.id);
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const denied = await checkAccess(request, reply, project.id, 'read');
+    if (denied) return;
+    return repo.listProjectInvites(project.id);
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/api/projects/:id/invites',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'admin');
+      if (denied) return;
+      const parsed = inviteSchema.safeParse(request.body);
+      if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+      const email = parsed.data.email.trim().toLowerCase();
+      const existingUser = await repo.getUserByEmail(email);
+      if (existingUser) {
+        const member = await repo.getProjectMember(project.id, existingUser.id);
+        if (member) return reply.code(409).send({ error: 'Already a member' });
+      }
+
+      const tokenValue = newInviteToken();
+      const ttlMs = options.inviteTtlMs ?? INVITE_TTL_MS;
+      const invite = await repo.createProjectInvite({
+        projectId: project.id,
+        email,
+        role: parsed.data.role,
+        tokenHash: hashToken(tokenValue),
+        expiresAt:
+          options.inviteTtlMs === undefined
+            ? inviteExpiry()
+            : new Date(Date.now() + ttlMs).toISOString(),
+        invitedBy: request.auth?.kind === 'user' ? request.auth.userId : null,
+      });
+      const base = (
+        options.publicUrl ?? `${request.protocol}://${request.host}`
+      ).replace(/\/+$/, '');
+      const inviteUrl = `${base}/?invite=${encodeURIComponent(tokenValue)}`;
+      const message = projectInviteEmail({
+        to: email,
+        projectName: project.name,
+        role: invite.role,
+        inviterEmail: request.auth?.kind === 'user' ? request.auth.email : null,
+        inviteUrl,
+        expiresInDays: Math.max(1, Math.round(ttlMs / 86400000)),
+      });
+      try {
+        await mailer.send(message);
+      } catch (err) {
+        request.log.error({ err }, 'Failed to send project invite email');
+      }
+      await recordAudit(request, project.id, 'invite.created', 'invite', invite.id, {
+        email,
+        role: invite.role,
+      });
+      return reply.code(201).send(invite);
+    },
+  );
+
+  app.delete<{ Params: { id: string; inviteId: string } }>(
+    '/api/projects/:id/invites/:inviteId',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'admin');
+      if (denied) return;
+      const invites = await repo.listProjectInvites(project.id);
+      const targetInvite = invites.find((invite) => invite.id === request.params.inviteId);
+      if (!targetInvite) return reply.code(404).send({ error: 'Invite not found' });
+      const revoked = await repo.revokeProjectInvite(project.id, targetInvite.id);
+      if (!revoked) {
+        return reply.code(404).send({ error: 'Invite not found or already handled' });
+      }
+      await recordAudit(request, project.id, 'invite.revoked', 'invite', targetInvite.id, {
+        email: targetInvite.email,
+        role: targetInvite.role,
+      });
+      return reply.code(204).send();
+    },
+  );
+
+  app.post<{ Body: unknown }>('/api/invites/accept', async (request, reply) => {
+    if (request.auth?.kind !== 'user') {
+      return reply.code(400).send({ error: 'Only user sessions can accept invitations' });
+    }
+    const parsed = acceptInviteSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    const tokenHash = hashToken(parsed.data.token.trim());
+    const now = new Date().toISOString();
+    const pending = await repo.getProjectInviteByTokenHash(tokenHash, now);
+    if (!pending) {
+      return reply.code(400).send({ error: 'Invitation is invalid, expired, or already used' });
+    }
+    if (pending.email.toLowerCase() !== request.auth.email.toLowerCase()) {
+      return reply
+        .code(403)
+        .send({ error: 'This invitation was sent to a different email address' });
+    }
+    const invite = await repo.acceptProjectInvite(tokenHash, now);
+    if (!invite) {
+      return reply.code(400).send({ error: 'Invitation is invalid, expired, or already used' });
+    }
+    const existing = await repo.getProjectMember(invite.projectId, request.auth.userId);
+    const member =
+      existing ??
+      (await repo.addProjectMember(invite.projectId, request.auth.userId, invite.role));
+    const project = await repo.getProject(invite.projectId);
+    await recordAudit(request, invite.projectId, 'invite.accepted', 'invite', invite.id, {
+      email: invite.email,
+      role: member.role,
+    });
+    return {
+      ok: true,
+      projectId: invite.projectId,
+      projectName: project?.name ?? null,
+      role: member.role,
+    };
+  });
 
   app.get<{ Params: { id: string } }>('/api/projects/:id/usage', async (request, reply) => {
     const project = await repo.getProject(request.params.id);

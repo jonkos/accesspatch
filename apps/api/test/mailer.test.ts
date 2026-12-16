@@ -3,6 +3,7 @@ import {
   createConsoleMailer,
   createResendMailer,
   passwordResetEmail,
+  projectInviteEmail,
 } from '../src/mailer.js';
 
 describe('Mailer', () => {
@@ -65,6 +66,24 @@ describe('Mailer', () => {
     expect(message.text).toContain('https://app.example.com/?reset=abc&x=<tag>');
     expect(message.text).toContain('30 minutes');
     expect(message.html).toContain('https://app.example.com/?reset=abc&amp;x=&lt;tag&gt;');
+  });
+
+  it('builds a project invite email with inviter, role and link', () => {
+    const message = projectInviteEmail({
+      to: 'teammate@example.com',
+      projectName: 'Northwind Store',
+      role: 'editor',
+      inviterEmail: 'owner@example.com',
+      inviteUrl: 'https://app.example.com/?invite=abc123',
+      expiresInDays: 7,
+    });
+    expect(message.to).toBe('teammate@example.com');
+    expect(message.subject).toContain('Northwind Store');
+    expect(message.text).toContain('owner@example.com invited you');
+    expect(message.text).toContain('editor role');
+    expect(message.text).toContain('7 days');
+    expect(message.text).toContain('https://app.example.com/?invite=abc123');
+    expect(message.html).toContain('Northwind Store');
   });
 
   it('logs messages with the console mailer', async () => {

@@ -123,6 +123,35 @@ export function passwordResetEmail(input: {
   return { to: input.to, subject, text, html };
 }
 
+export function projectInviteEmail(input: {
+  to: string;
+  projectName: string;
+  role: string;
+  inviterEmail?: string | null;
+  inviteUrl: string;
+  expiresInDays: number;
+}): MailMessage {
+  const subject = `You've been invited to ${input.projectName} on AccessPatch`;
+  const inviter = input.inviterEmail ? `${input.inviterEmail} invited you` : 'You have been invited';
+  const text = [
+    'Hi,',
+    '',
+    `${inviter} to join the AccessPatch project "${input.projectName}" with the ${input.role} role.`,
+    `Accept the invitation within ${input.expiresInDays} days:`,
+    input.inviteUrl,
+    '',
+    'If you were not expecting this invitation, you can ignore this email.',
+  ].join('\n');
+  const html = [
+    '<p>Hi,</p>',
+    `<p>${escapeHtml(inviter)} to join the AccessPatch project <strong>${escapeHtml(input.projectName)}</strong> with the <strong>${escapeHtml(input.role)}</strong> role.</p>`,
+    `<p>Accept the invitation within ${input.expiresInDays} days:</p>`,
+    `<p><a href="${escapeHtml(input.inviteUrl)}">${escapeHtml(input.inviteUrl)}</a></p>`,
+    '<p>If you were not expecting this invitation, you can ignore this email.</p>',
+  ].join('\n');
+  return { to: input.to, subject, text, html };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
