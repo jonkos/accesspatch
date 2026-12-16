@@ -35,6 +35,9 @@ AccessPatch does the fixing in your repository:
 - **Public scan demo**: `/scan` page and `POST /api/public/scan` — no account
   needed; scans one public URL with static rules, rate-limited per IP, with
   SSRF-safe URL validation and redirect checks
+- **MCP server** (`packages/mcp`): stdio server with `scan_url`, `scan_html`,
+  `fix_html`, `list_fixes` and `list_rules` tools for AI coding agents
+  ([docs/MCP.md](docs/MCP.md))
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
   `fixHtmlLang` sets `lang` when an explicit language is provided;
   `fixDocumentTitle` adds or fills `<title>`; `fixIframeTitle` adds iframe titles;
@@ -200,6 +203,7 @@ packages/shopify   Shopify Admin REST client and page fixer
 packages/ghost     Ghost Admin API client and page fixer
 packages/drupal    Drupal JSON:API client and page fixer
 packages/billing   plan limits, Stripe Checkout and webhook handling
+packages/mcp       MCP stdio server for AI coding agents
 apps/api          Fastify API, scan runner, scheduler
 apps/web          React + Vite dashboard (served by the API)
 apps/cli          `accesspatch` command line tool
@@ -209,6 +213,7 @@ docs/SPEC.md      product and MVP specification
 docs/API.md       REST API reference
 docs/DEPLOY.md    deployment guide
 docs/GITHUB_APP.md GitHub App setup
+docs/MCP.md        MCP server and client configuration
 ```
 
 ## Roadmap
@@ -248,6 +253,8 @@ docs/GITHUB_APP.md GitHub App setup
   empty/demo states for new workspaces (done)
 - **v1.14** — public no-login scan: `/scan` page, rate-limited `POST /api/public/scan`
   with SSRF-safe URL checks and static rule summary (done)
+- **v1.15** — MCP server package: stdio tools for AI coding agents
+  (`scan_url`, `scan_html`, `fix_html`, `list_fixes`, `list_rules`) (done)
 
 ## License
 

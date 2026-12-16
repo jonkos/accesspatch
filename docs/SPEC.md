@@ -185,6 +185,8 @@ Later add-ons: human audit / VPAT pack.
   steps and empty/demo states for new workspaces (done)
 - **v1.14** — public no-login scan demo: `/scan` page, rate-limited
   `POST /api/public/scan`, SSRF-safe URL validation, static rule summary (done)
+- **v1.15** — MCP stdio server for AI coding agents: `scan_url`, `scan_html`,
+  `fix_html`, `list_fixes`, `list_rules` tools (done)
 
 ## 11. Non-goals
 

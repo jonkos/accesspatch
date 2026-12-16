@@ -151,3 +151,11 @@ hosted SaaS-ready).
 2. [x] `POST /api/public/scan` with per-IP rate limiting and static-rule summary
 3. [x] Public `/scan` page with URL form, severity stats, issue table and CTA
 4. [x] API + e2e tests, docs/site update, final build/tests/CI
+
+## v1.15 — MCP server
+
+1. [x] `@accesspatch/mcp` package with tool functions and `accesspatch-mcp` bin
+2. [x] Stdio server exposing `scan_url`, `scan_html`, `fix_html`, `list_fixes`,
+       `list_rules`
+3. [x] Unit tests + stdio protocol tests with the official MCP client
+4. [x] `docs/MCP.md` client configs, README/site/roadmap update, final CI
