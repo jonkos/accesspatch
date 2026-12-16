@@ -92,6 +92,28 @@ Integrations (all optional):
 - Stripe billing (legacy alternative): `STRIPE_SECRET_KEY`,
   `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO`, `STRIPE_PRICE_AGENCY`.
 
+### Creem setup (live)
+
+1. Create or claim a Creem store at [creem.io](https://creem.io) (an agent-created
+   sandbox store is claimed at `https://creem.io/claim` with its private
+   `claimToken`). Complete business verification in the Creem dashboard.
+2. Create two recurring monthly products in **Products**: Pro (`$49/month`) and
+   Agency (`$199/month`), then put their IDs in `CREEM_PRODUCT_PRO` and
+   `CREEM_PRODUCT_AGENCY`.
+3. In **Developers → Webhooks**, add
+   `{PUBLIC_URL}/api/creem/webhook` and subscribe to the events listed below.
+   Put the signing secret in `CREEM_WEBHOOK_SECRET`.
+4. Put the live API key from **Developers → API Keys** in `CREEM_API_KEY` and
+   remove/disable `CREEM_TEST_MODE` (a key starting with `creem_test_` is also
+   treated as test mode automatically).
+5. Restart the API, click **Upgrade to Pro** on a test project in the dashboard,
+   complete a test purchase, and verify the plan updates and **Manage billing**
+   opens the Creem customer portal.
+
+For a sandbox integration, set `CREEM_TEST_MODE=1` with a `creem_test_` key;
+Creem test cards are listed in the Creem test-mode docs
+(`4111 1111 1111 1111` succeeds).
+
 ## Webhooks
 
 - **Creem** → `POST {PUBLIC_URL}/api/creem/webhook`; subscribe to
@@ -107,8 +129,8 @@ Integrations (all optional):
 - **GitHub** → `POST {PUBLIC_URL}/api/github/webhook`, event `push`. Secret
   goes in `GITHUB_WEBHOOK_SECRET`.
 
-Both endpoints verify signatures and are exempt from the bearer token. The
-Stripe/GitHub payloads are never trusted without a valid signature.
+All webhook endpoints verify signatures and are exempt from the bearer token.
+Billing/GitHub payloads are never trusted without a valid signature.
 
 ## Plans
 
