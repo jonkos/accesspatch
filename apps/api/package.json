@@ -12,6 +12,8 @@
   "dependencies": {
     "@accesspatch/billing": "workspace:*",
     "@accesspatch/core": "workspace:*",
+    "@accesspatch/drupal": "workspace:*",
+    "@accesspatch/ghost": "workspace:*",
     "@accesspatch/github": "workspace:*",
     "@accesspatch/report": "workspace:*",
     "@accesspatch/scanner": "workspace:*",

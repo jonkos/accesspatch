@@ -23,6 +23,12 @@ importers:
       '@accesspatch/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@accesspatch/drupal':
+        specifier: workspace:*
+        version: link:../../packages/drupal
+      '@accesspatch/ghost':
+        specifier: workspace:*
+        version: link:../../packages/ghost
       '@accesspatch/github':
         specifier: workspace:*
         version: link:../../packages/github
@@ -141,6 +147,38 @@ importers:
       node-html-parser:
         specifier: ^9.0.22
         version: 9.0.22
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/drupal:
+    dependencies:
+      '@accesspatch/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/ghost:
+    dependencies:
+      '@accesspatch/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@types/node':
         specifier: ^22.10.0
