@@ -18,5 +18,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: corepack pnpm install --frozen-lockfile
+      - name: Install Playwright Chromium
+        run: pnpm --filter @accesspatch/scanner exec playwright install --with-deps chromium
       - run: corepack pnpm build
       - run: corepack pnpm test

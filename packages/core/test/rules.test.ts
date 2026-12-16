@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scanHtml, fixImageAlt } from '../src/index.js';
+import { scanHtml, fixHtml, fixImageAlt } from '../src/index.js';
 
 const clean = `<!doctype html>
 <html lang="en">
@@ -58,6 +58,20 @@ describe('scanHtml', () => {
     </body></html>`;
 
     expect(scanHtml(html)).toEqual([]);
+  });
+});
+
+describe('fixHtml', () => {
+  it('applies available fixers and leaves clean HTML untouched', () => {
+    const bad = `<html lang="en"><head><title>x</title></head><body><img src="a.png"></body></html>`;
+    const fixed = fixHtml(bad);
+    expect(fixed.applied).toEqual(['image-alt']);
+    expect(scanHtml(fixed.html).map((issue) => issue.ruleId)).not.toContain('image-alt');
+
+    const clean = `<html lang="en"><head><title>x</title></head><body><p>ok</p></body></html>`;
+    const untouched = fixHtml(clean);
+    expect(untouched.applied).toEqual([]);
+    expect(untouched.html).toBe(clean);
   });
 });
 

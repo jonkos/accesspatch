@@ -148,8 +148,9 @@ Later add-ons: human audit / VPAT pack.
 
 ## 10. Roadmap
 
-- **v0.1** — rule engine, first rules, CLI, tests (this repo)
-- **v0.2** — GitHub App, PR fixes, dashboard
+- **v0.1** — rule engine, first rules, CLI, tests (done)
+- **v0.2** — Playwright + axe-core scanner, `fix` command, GitHub Action PR
+  workflow, English landing site (in progress; dashboard pending)
 - **v0.3** — continuous monitoring, compliance reports, self-host Compose
 - **v1.0** — agency white-label, more fix types, CMS integrations
 

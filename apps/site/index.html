@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AccessPatch — Accessibility fixes that live in your code</title>
+    <meta
+      name="description"
+      content="Open-source accessibility remediation. AccessPatch finds WCAG 2.2 AA issues, opens pull requests that fix them in your source code, monitors for regressions and produces dated compliance evidence for EAA and ADA."
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body id="top">
+    <header class="nav">
+      <div class="container nav-inner">
+        <a class="brand" href="#top">
+          <span class="brand-mark" aria-hidden="true">A</span>
+          AccessPatch
+        </a>
+        <nav aria-label="Primary">
+          <ul class="nav-links">
+            <li><a href="#why">Why</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#how">How it works</a></li>
+            <li><a href="#pricing">Pricing</a></li>
+            <li>
+              <a class="nav-github" href="https://github.com/jonkos/accesspatch">GitHub</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="container">
+          <p class="eyebrow">Open source · AGPL-3.0</p>
+          <h1>Accessibility fixes that live in your code, <em>not a script.</em></h1>
+          <p class="lead">
+            AccessPatch finds WCAG 2.2 AA issues, opens pull requests that fix them in your
+            source, keeps monitoring for regressions, and produces dated compliance evidence
+            for EAA and ADA.
+          </p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/jonkos/accesspatch">
+              View on GitHub
+            </a>
+            <a class="btn btn-ghost" href="#how">How it works</a>
+          </div>
+          <p class="hero-note">
+            Self-host for free. Hosted plans for teams that would rather not run it.
+          </p>
+        </div>
+      </section>
+
+      <section id="why" class="section">
+        <div class="container">
+          <h2>Why AccessPatch?</h2>
+          <p class="section-lead">
+            Website owners have two common options, and both leave the real problem in place.
+          </p>
+          <div class="cards three">
+            <article class="card muted">
+              <h3>Overlay widgets</h3>
+              <p>
+                Injects a script at page load. It does not change your source, and it does
+                not hold up against legal scrutiny.
+              </p>
+              <ul class="ticks cross">
+                <li>Fixes vanish when you cancel</li>
+                <li>Source stays inaccessible</li>
+              </ul>
+            </article>
+            <article class="card muted">
+              <h3>Scanners</h3>
+              <p>
+                Tell you what is wrong, then leave every fix to a developer. The backlog
+                keeps growing.
+              </p>
+              <ul class="ticks cross">
+                <li>Reports without remediation</li>
+                <li>Developers still do the work</li>
+              </ul>
+            </article>
+            <article class="card accent">
+              <h3>AccessPatch</h3>
+              <p>
+                Fixes the source file in a reviewable pull request. The fix belongs to your
+                repository, not to a vendor script.
+              </p>
+              <ul class="ticks">
+                <li>Fixes survive cancellation</li>
+                <li>Human review, never auto-merge</li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="features" class="section alt">
+        <div class="container">
+          <h2>What you get</h2>
+          <div class="cards three">
+            <article class="card">
+              <h3>Source-code fixes</h3>
+              <p>
+                Rule-based fixers generate a patch for issues like missing image alt text.
+                Every change is a diff a human reviews and merges.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Playwright + axe-core scanner</h3>
+              <p>
+                Renders pages in a real browser and runs the industry-standard axe-core
+                engine, mapped to WCAG 2.2 AA.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Self-host or hosted</h3>
+              <p>
+                Run it on your own infrastructure under AGPL-3.0, or use a hosted plan for
+                backups, SSO and support.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Continuous monitoring</h3>
+              <p>
+                Scheduled scans catch regressions after a deploy, with a history of new,
+                fixed and regressed issues.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Compliance evidence</h3>
+              <p>
+                Dated, per-page reports mapped to WCAG 2.2 AA and EAA / EN 301 549 for
+                agencies and compliance teams.
+              </p>
+            </article>
+            <article class="card">
+              <h3>Open source</h3>
+              <p>
+                The core rule engine and CLI are AGPL-3.0. Read the code, run it locally,
+                send a pull request.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="section">
+        <div class="container">
+          <h2>How it works</h2>
+          <ol class="steps">
+            <li>
+              <span class="step-num">1</span>
+              <h3>Scan</h3>
+              <p>Point AccessPatch at a URL or local HTML. It renders the page and runs the rules.</p>
+            </li>
+            <li>
+              <span class="step-num">2</span>
+              <h3>Fix</h3>
+              <p>Fixable issues get a patch. The CLI writes it locally; the GitHub Action opens a pull request.</p>
+            </li>
+            <li>
+              <span class="step-num">3</span>
+              <h3>Review</h3>
+              <p>A developer checks the diff and merges. Nothing is ever auto-merged.</p>
+            </li>
+            <li>
+              <span class="step-num">4</span>
+              <h3>Verify</h3>
+              <p>The next scan confirms the fix and keeps watching for regressions.</p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="pricing" class="section alt">
+        <div class="container">
+          <h2>Pricing</h2>
+          <p class="section-lead">
+            The open-source version is free forever. Hosted plans add convenience, monitoring
+            and support.
+          </p>
+          <div class="cards four">
+            <article class="card price">
+              <h3>Open source</h3>
+              <p class="price-value">$0</p>
+              <p class="price-note">Self-hosted, AGPL-3.0</p>
+              <ul class="ticks">
+                <li>Rule engine and CLI</li>
+                <li>Unlimited scans</li>
+                <li>Community support</li>
+              </ul>
+            </article>
+            <article class="card price">
+              <h3>Hobby</h3>
+              <p class="price-value">$19<span>/mo</span></p>
+              <p class="price-note">One site, weekly scan</p>
+              <ul class="ticks">
+                <li>Hosted dashboard</li>
+                <li>Weekly scans</li>
+                <li>Compliance report</li>
+              </ul>
+            </article>
+            <article class="card price">
+              <h3>Pro</h3>
+              <p class="price-value">$49<span>/site/mo</span></p>
+              <p class="price-note">Daily monitoring</p>
+              <ul class="ticks">
+                <li>Auto-PR fixes</li>
+                <li>Daily monitoring</li>
+                <li>Compliance evidence</li>
+              </ul>
+            </article>
+            <article class="card price">
+              <h3>Agency</h3>
+              <p class="price-value">$199<span>/mo</span></p>
+              <p class="price-note">Up to 10 sites</p>
+              <ul class="ticks">
+                <li>White-label reports</li>
+                <li>Client portal</li>
+                <li>Priority support</li>
+              </ul>
+            </article>
+          </div>
+          <p class="pricing-note">Enterprise (SSO, SLA, private cloud) is quoted on request.</p>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="container narrow">
+          <h2>Status</h2>
+          <p>
+            AccessPatch is in early development. The rule engine, CLI, Playwright + axe-core
+            scanner and fix command are working today. The hosted dashboard, GitHub App and
+            continuous monitoring are on the roadmap.
+          </p>
+          <div class="cta">
+            <a class="btn btn-primary" href="https://github.com/jonkos/accesspatch">
+              Star on GitHub
+            </a>
+            <a class="btn btn-ghost" href="https://github.com/jonkos/accesspatch/blob/main/docs/SPEC.md">
+              Read the spec
+            </a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <p>AccessPatch · open source under AGPL-3.0</p>
+        <p>
+          <a href="https://github.com/jonkos/accesspatch">github.com/jonkos/accesspatch</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

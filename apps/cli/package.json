@@ -10,7 +10,8 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@accesspatch/core": "workspace:*"
+    "@accesspatch/core": "workspace:*",
+    "@accesspatch/scanner": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-import { readFile } from 'node:fs/promises';
+import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { scanHtml } from '@accesspatch/core';
+import { join, relative, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { scanHtml, fixHtml } from '@accesspatch/core';
+import type { Issue } from '@accesspatch/core';
 
 async function loadHtml(target: string): Promise<string> {
   if (existsSync(target)) {
@@ -15,7 +18,7 @@ async function loadHtml(target: string): Promise<string> {
   throw new Error(`Not a file or URL: ${target}`);
 }
 
-function printIssues(issues: ReturnType<typeof scanHtml>): void {
+function printIssues(issues: Issue[]): void {
   if (issues.length === 0) {
     console.log('No issues found.');
     return;
@@ -27,24 +30,87 @@ function printIssues(issues: ReturnType<typeof scanHtml>): void {
   }
 }
 
-async function main(): Promise<void> {
-  const [command, target, ...flags] = process.argv.slice(2);
+async function cmdScan(target: string, flags: string[]): Promise<void> {
+  const json = flags.includes('--json');
+  const render = flags.includes('--render');
 
-  if (command !== 'scan' || !target) {
-    console.error('Usage: accesspatch scan <url|file> [--json]');
-    process.exit(2);
+  let issues: Issue[];
+  if (render) {
+    const { scanUrl } = await import('@accesspatch/scanner');
+    const url = /^https?:\/\//.test(target) ? target : pathToFileURL(resolve(target)).href;
+    issues = await scanUrl(url);
+  } else {
+    issues = scanHtml(await loadHtml(target));
   }
 
-  const html = await loadHtml(target);
-  const issues = scanHtml(html);
-
-  if (flags.includes('--json')) {
+  if (json) {
     console.log(JSON.stringify(issues, null, 2));
   } else {
     printIssues(issues);
   }
-
   process.exitCode = issues.length > 0 ? 1 : 0;
+}
+
+async function collectHtmlFiles(target: string): Promise<string[]> {
+  const info = await stat(target);
+  if (info.isFile()) return [target];
+
+  const entries = await readdir(target, { withFileTypes: true, recursive: true });
+  return entries
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.html'))
+    .map((entry) => join(entry.parentPath, entry.name));
+}
+
+async function cmdFix(target: string, flags: string[]): Promise<void> {
+  const write = flags.includes('--write');
+  const files = await collectHtmlFiles(target);
+
+  let changedFiles = 0;
+  let fixedIssues = 0;
+
+  for (const file of files) {
+    const html = await readFile(file, 'utf8');
+    const result = fixHtml(html);
+    if (result.applied.length === 0) continue;
+
+    changedFiles += 1;
+    fixedIssues += result.applied.length;
+    const rel = relative(process.cwd(), file) || file;
+    console.log(`${write ? 'fixed' : 'would fix'} ${rel} (${result.applied.length} issue(s))`);
+
+    if (write) {
+      await writeFile(file, result.html, 'utf8');
+    }
+  }
+
+  if (changedFiles === 0) {
+    console.log('No fixable issues found.');
+  } else if (write) {
+    console.log(`\n${fixedIssues} issue(s) in ${changedFiles} file(s) fixed.`);
+  } else {
+    console.log(`\n${fixedIssues} issue(s) in ${changedFiles} file(s) fixable. Re-run with --write to apply.`);
+  }
+}
+
+async function main(): Promise<void> {
+  const [command, target, ...flags] = process.argv.slice(2);
+
+  if (!command || !target || (command !== 'scan' && command !== 'fix')) {
+    console.error(
+      [
+        'Usage:',
+        '  accesspatch scan <url|file> [--render] [--json]',
+        '  accesspatch fix <file|dir> [--write]',
+      ].join('\n'),
+    );
+    process.exit(2);
+  }
+
+  if (command === 'scan') {
+    await cmdScan(target, flags);
+  } else {
+    await cmdFix(target, flags);
+  }
 }
 
 main().catch((err) => {

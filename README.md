@@ -23,12 +23,19 @@ AccessPatch does the fixing in your repository:
 - **Continuous monitoring.** Scheduled scans catch regressions.
 - **Compliance evidence.** Dated, per-page reports mapped to WCAG 2.2 AA and EAA.
 
-## Current features (v0.1)
+## Current features (v0.1 → v0.2)
 
 - Rule engine with a first set of WCAG rules:
   `html-has-lang`, `document-title`, `image-alt`, `link-name`, `button-name`, `form-label`
-- One auto-fixer: `fixImageAlt` (adds `alt=""` to images missing `alt`)
-- `accesspatch scan <url|file> [--json]` CLI
+- **Playwright + axe-core URL scanner** (`packages/scanner`): renders pages in
+  headless Chromium and runs axe-core, mapped to WCAG issues
+- **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
+  `fixHtml` applies all available fixers
+- `accesspatch scan <url|file> [--render] [--json]` CLI
+- `accesspatch fix <file|dir> [--write]` CLI
+- **English landing site** in `apps/site` (deployed to GitHub Pages)
+- GitHub Action (`.github/workflows/accesspatch-fix.yml`) that runs the fixer and
+  opens a pull request
 - Unit tests
 
 ## Quick start
@@ -40,25 +47,39 @@ corepack pnpm install
 corepack pnpm build
 corepack pnpm test
 
-# scan a local HTML file or a URL
+# once, for the browser-based scanner:
+pnpm --filter @accesspatch/scanner exec playwright install chromium
+
+# scan a local HTML file (static rules) or a URL
 node apps/cli/dist/index.js scan examples/bad.html
 node apps/cli/dist/index.js scan https://example.com --json
+
+# scan in a real browser with axe-core
+node apps/cli/dist/index.js scan examples/bad.html --render
+node apps/cli/dist/index.js scan https://example.com --render --json
+
+# apply available fixes (dry run first; add --write to apply)
+node apps/cli/dist/index.js fix examples/bad.html
+node apps/cli/dist/index.js fix examples/bad.html --write
 ```
 
-The CLI exits with code `1` when issues are found (useful in CI).
+The `scan` command exits with code `1` when issues are found (useful in CI).
 
 ## Repo layout
 
 ```
-packages/core   rule engine, rules, fixers (WCAG checks over parsed HTML)
-apps/cli        `accesspatch` command line tool
-docs/SPEC.md    product and MVP specification
+packages/core     rule engine, rules, fixers (WCAG checks over parsed HTML)
+packages/scanner  Playwright + axe-core URL scanner
+apps/cli          `accesspatch` command line tool
+apps/site         English landing site (static HTML/CSS)
+docs/SPEC.md      product and MVP specification
 ```
 
 ## Roadmap
 
-- **v0.1** (current) — rule engine, first rules, CLI, tests
-- **v0.2** — GitHub App, pull-request fixes, dashboard
+- **v0.1** — rule engine, first rules, CLI, tests (done)
+- **v0.2** — Playwright + axe-core scanner, fix command, GitHub Action, landing
+  site (in progress; dashboard pending)
 - **v0.3** — continuous monitoring, compliance reports, self-host Docker Compose
 - **v1.0** — agency white-label, more fix types, CMS integrations
 
