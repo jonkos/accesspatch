@@ -92,6 +92,68 @@ const hasWeb = existsSync(`${webDir}/index.html`);
     }
   }, 60000);
 
+  it('invites a teammate by email and accepts the invite in the dashboard', async () => {
+    const browser = await chromium.launch({ headless: true });
+    const ownerEmail = `owner-invite-${Date.now()}@example.com`;
+    const inviteeEmail = `invitee-${Date.now()}@example.com`;
+    const projectName = `Invite e2e ${Date.now()}`;
+    try {
+      const ownerPage = await browser.newPage();
+      await ownerPage.goto(baseUrl, { waitUntil: 'load' });
+      await ownerPage.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+      await ownerPage
+        .getByRole('button', { name: 'New here? Create account', exact: true })
+        .click();
+      await ownerPage.getByLabel('Name').fill('Invite Owner');
+      await ownerPage.getByLabel('Email').fill(ownerEmail);
+      await ownerPage.getByLabel('Password').fill('password123');
+      await ownerPage.getByRole('button', { name: 'Create account', exact: true }).click();
+      await ownerPage.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+
+      await ownerPage.getByLabel('Project name').fill(projectName);
+      await ownerPage.getByRole('button', { name: 'Create project', exact: true }).click();
+      await ownerPage.getByRole('button', { name: projectName, exact: true }).click();
+      await ownerPage.getByRole('heading', { name: projectName, exact: true }).waitFor();
+
+      await ownerPage.getByLabel('Invite email').fill(inviteeEmail);
+      await ownerPage.getByLabel('Role', { exact: true }).selectOption('editor');
+      await ownerPage.getByRole('button', { name: 'Send invite', exact: true }).click();
+      await ownerPage.getByText(`Invitation sent to ${inviteeEmail}.`).waitFor();
+      const inviteRow = ownerPage.locator('tr', { hasText: inviteeEmail });
+      await inviteRow.getByText('pending', { exact: true }).waitFor();
+
+      const message = sent[sent.length - 1];
+      expect(message.to).toBe(inviteeEmail);
+      const match = message.text.match(/invite=([a-f0-9]+)/);
+      expect(match).not.toBeNull();
+      const token = match?.[1] as string;
+
+      const inviteePage = await browser.newPage();
+      await inviteePage.goto(`${baseUrl}/?invite=${token}`, { waitUntil: 'load' });
+      await inviteePage.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
+      await inviteePage
+        .getByText('Sign in or create an account to accept your project invitation.')
+        .waitFor();
+      await inviteePage
+        .getByRole('button', { name: 'New here? Create account', exact: true })
+        .click();
+      await inviteePage.getByLabel('Name').fill('Invite Teammate');
+      await inviteePage.getByLabel('Email').fill(inviteeEmail);
+      await inviteePage.getByLabel('Password').fill('password123');
+      await inviteePage.getByRole('button', { name: 'Create account', exact: true }).click();
+      await inviteePage.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+      await inviteePage.getByRole('button', { name: projectName, exact: true }).waitFor();
+      await inviteePage.getByText(new RegExp(`Joined ${projectName} as editor`)).waitFor();
+      await inviteePage.getByRole('button', { name: projectName, exact: true }).click();
+      await inviteePage.getByRole('heading', { name: projectName, exact: true }).waitFor();
+      expect(
+        await inviteePage.getByLabel(`Role for ${inviteeEmail}`).inputValue(),
+      ).toBe('editor');
+    } finally {
+      await browser.close();
+    }
+  }, 60000);
+
   it('resets a password through the emailed link and signs in with it', async () => {
     const browser = await chromium.launch({ headless: true });
     const email = `reset-e2e-${Date.now()}@example.com`;

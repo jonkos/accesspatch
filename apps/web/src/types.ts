@@ -35,6 +35,17 @@ export interface AuditEvent {
   createdAt: string;
 }
 
+export interface ProjectInvite {
+  id: string;
+  projectId: string;
+  email: string;
+  role: 'owner' | 'editor' | 'viewer';
+  expiresAt: string;
+  acceptedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
 export interface ProjectMember {
   projectId: string;
   userId: string;

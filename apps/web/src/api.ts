@@ -3,6 +3,7 @@ import type {
   FixRecord,
   IssueRecord,
   Project,
+  ProjectInvite,
   ProjectMember,
   ReportRecord,
   Scan,
@@ -143,6 +144,25 @@ export const api = {
     }),
   removeMember: (projectId: string, userId: string) =>
     request<void>(`/api/projects/${projectId}/members/${userId}`, { method: 'DELETE' }),
+  listInvites: (projectId: string) =>
+    request<ProjectInvite[]>(`/api/projects/${projectId}/invites`),
+  createInvite: (projectId: string, email: string, role: string) =>
+    request<ProjectInvite>(`/api/projects/${projectId}/invites`, {
+      method: 'POST',
+      body: JSON.stringify({ email, role }),
+    }),
+  revokeInvite: (projectId: string, inviteId: string) =>
+    request<void>(`/api/projects/${projectId}/invites/${inviteId}`, { method: 'DELETE' }),
+  acceptInvite: (token: string) =>
+    request<{
+      ok: boolean;
+      projectId: string;
+      projectName: string | null;
+      role: string;
+    }>('/api/invites/accept', {
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
   createTarget: (
     projectId: string,
     input: {

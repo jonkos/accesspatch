@@ -362,9 +362,21 @@ tr:last-child td {
   color: #991b1b;
 }
 
-.status-applied {
+.status-applied,
+.status-accepted {
   background: #dcfce7;
   color: #166534;
+}
+
+.status-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.status-revoked,
+.status-expired {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 @media (max-width: 680px) {

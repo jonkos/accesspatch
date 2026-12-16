@@ -1,9 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, getToken, setToken, UnauthorizedError } from './api';
 import type {
   AuditEvent,
   IssueRecord,
   Project,
+  ProjectInvite,
   ProjectMember,
   ReportRecord,
   Scan,
@@ -22,6 +23,13 @@ function formatDate(value: string | null | undefined): string {
   if (!value) return '—';
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+function inviteStatus(invite: ProjectInvite): 'pending' | 'accepted' | 'revoked' | 'expired' {
+  if (invite.acceptedAt) return 'accepted';
+  if (invite.revokedAt) return 'revoked';
+  if (new Date(invite.expiresAt).getTime() <= Date.now()) return 'expired';
+  return 'pending';
 }
 
 function describeAuditEvent(event: AuditEvent): string {
@@ -73,8 +81,9 @@ export default function App() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [members, setMembers] = useState<ProjectMember[]>([]);
-  const [newMemberEmail, setNewMemberEmail] = useState('');
-  const [newMemberRole, setNewMemberRole] = useState<ProjectMember['role']>('viewer');
+  const [invites, setInvites] = useState<ProjectInvite[]>([]);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteRole, setInviteRole] = useState<ProjectMember['role']>('viewer');
   const [usage, setUsage] = useState<Usage | null>(null);
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [showAccount, setShowAccount] = useState(false);
@@ -116,6 +125,10 @@ export default function App() {
   const [resetToken, setResetToken] = useState<string | null>(() =>
     new URLSearchParams(window.location.search).get('reset'),
   );
+  const [inviteToken, setInviteToken] = useState<string | null>(() =>
+    new URLSearchParams(window.location.search).get('invite'),
+  );
+  const attemptedInvite = useRef<string | null>(null);
   const [resetPassword, setResetPassword] = useState('');
   const [resetPasswordConfirm, setResetPasswordConfirm] = useState('');
 
@@ -172,6 +185,20 @@ export default function App() {
     setReports(reportList);
   }
 
+  useEffect(() => {
+    if (!inviteToken || authRequired || !getToken()) return;
+    if (attemptedInvite.current === inviteToken) return;
+    attemptedInvite.current = inviteToken;
+    void guard(async () => {
+      const result = await api.acceptInvite(inviteToken);
+      setInviteToken(null);
+      window.history.replaceState({}, '', window.location.pathname);
+      setNotice(`Joined ${result.projectName ?? 'the project'} as ${result.role}.`);
+      await loadProjects();
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inviteToken, authRequired]);
+
   async function refreshAudit(projectId: string): Promise<void> {
     setAuditEvents(await api.listAudit(projectId, 25));
   }
@@ -183,14 +210,16 @@ export default function App() {
       setNotice(null);
       setBrandNameInput(next.brandName ?? '');
       setBrandColorInput(next.brandColor ?? '');
-      const [targetList, memberList, usageData, auditList] = await Promise.all([
+      const [targetList, memberList, inviteList, usageData, auditList] = await Promise.all([
         api.listTargets(next.id),
         api.listMembers(next.id),
+        api.listInvites(next.id),
         api.getUsage(next.id),
         api.listAudit(next.id, 25),
       ]);
       setTargets(targetList);
       setMembers(memberList);
+      setInvites(inviteList);
       setUsage(usageData);
       setAuditEvents(auditList);
     });
@@ -283,17 +312,27 @@ export default function App() {
     });
   }
 
-  function handleAddMember(event: FormEvent): void {
+  function handleInviteMember(event: FormEvent): void {
     event.preventDefault();
     if (!project) return;
-    const email = newMemberEmail.trim();
+    const email = inviteEmail.trim();
     if (!email) return;
     void guard(async () => {
-      const member = await api.addMember(project.id, email, newMemberRole);
-      setMembers((prev) => [...prev, member]);
-      setNewMemberEmail('');
+      const invite = await api.createInvite(project.id, email, inviteRole);
+      setInvites(await api.listInvites(project.id));
+      setInviteEmail('');
       await refreshAudit(project.id);
-      setNotice(`Added ${member.email} as ${member.role}.`);
+      setNotice(`Invitation sent to ${invite.email}.`);
+    });
+  }
+
+  function handleRevokeInvite(inviteId: string): void {
+    if (!project) return;
+    void guard(async () => {
+      await api.revokeInvite(project.id, inviteId);
+      setInvites(await api.listInvites(project.id));
+      await refreshAudit(project.id);
+      setNotice('Invitation revoked.');
     });
   }
 
@@ -615,6 +654,8 @@ export default function App() {
         setAccountName('');
         setSessions([]);
         setAuditEvents([]);
+        setInvites([]);
+        setMembers([]);
         setAuthMode('login');
         setNotice('Signed out.');
       });
@@ -624,6 +665,7 @@ export default function App() {
     setProject(null);
     setTarget(null);
     setMembers([]);
+    setInvites([]);
     setUsage(null);
     setAuditEvents([]);
     setTargets([]);
@@ -864,9 +906,11 @@ export default function App() {
                   : 'Sign in'}
             </h1>
             <p>
-              {authMode === 'forgot'
-                ? 'Enter your email and we will send a reset link.'
-                : 'Sign in with your email, or use the self-host API token.'}
+              {inviteToken
+                ? 'Sign in or create an account to accept your project invitation.'
+                : authMode === 'forgot'
+                  ? 'Enter your email and we will send a reset link.'
+                  : 'Sign in with your email, or use the self-host API token.'}
             </p>
             <form
               onSubmit={authMode === 'forgot' ? handleForgotPassword : handleEmailAuth}
@@ -1170,32 +1214,75 @@ export default function App() {
                   </tbody>
                 </table>
               )}
-              <form onSubmit={handleAddMember} className="row" style={{ marginTop: '14px' }}>
-                <label htmlFor="member-email">Add member by email</label>
+              <h3>Invite by email</h3>
+              <form onSubmit={handleInviteMember} className="row">
+                <label htmlFor="invite-email">Invite email</label>
                 <input
-                  id="member-email"
+                  id="invite-email"
                   type="email"
-                  value={newMemberEmail}
-                  onChange={(event) => setNewMemberEmail(event.target.value)}
+                  value={inviteEmail}
+                  onChange={(event) => setInviteEmail(event.target.value)}
                   placeholder="teammate@example.com"
                   required
                 />
-                <label htmlFor="member-role">Role</label>
+                <label htmlFor="invite-role">Role</label>
                 <select
-                  id="member-role"
-                  value={newMemberRole}
+                  id="invite-role"
+                  value={inviteRole}
                   onChange={(event) =>
-                    setNewMemberRole(event.target.value as ProjectMember['role'])
+                    setInviteRole(event.target.value as ProjectMember['role'])
                   }
                 >
                   <option value="viewer">viewer</option>
                   <option value="editor">editor</option>
                   <option value="owner">owner</option>
                 </select>
-                <button type="submit" className="btn btn-primary btn-sm">
-                  Add member
+                <button type="submit" className="btn btn-primary btn-sm" disabled={loading}>
+                  Send invite
                 </button>
               </form>
+              {invites.length > 0 && (
+                <>
+                  <h3>Invitations</h3>
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Email</th>
+                        <th>Role</th>
+                        <th>Status</th>
+                        <th>Expires</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {invites.map((invite) => {
+                        const status = inviteStatus(invite);
+                        return (
+                          <tr key={invite.id}>
+                            <td>{invite.email}</td>
+                            <td>{invite.role}</td>
+                            <td>
+                              <span className={`badge status-${status}`}>{status}</span>
+                            </td>
+                            <td>{formatDate(invite.expiresAt)}</td>
+                            <td className="right">
+                              {status === 'pending' ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-ghost btn-sm"
+                                  onClick={() => handleRevokeInvite(invite.id)}
+                                >
+                                  Revoke
+                                </button>
+                              ) : null}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </>
+              )}
             </section>
 
             <section className="panel">
