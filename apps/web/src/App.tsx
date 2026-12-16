@@ -5,6 +5,7 @@ import type { IssueRecord, Project, ReportRecord, Scan, Target, FixRecord } from
 type IssueFilter = 'all' | 'open' | 'fixed' | 'regressed';
 
 const STANDARDS = ['WCAG 2.2 AA', 'EAA / EN 301 549', 'ADA (WCAG 2.2 AA)'];
+const TARGET_LIMITS: Record<string, number> = { free: 1, pro: 10, agency: 100 };
 
 function formatDate(value: string | null | undefined): string {
   if (!value) return '—';
@@ -187,6 +188,14 @@ export default function App() {
       void navigator.clipboard.writeText(url).catch(() => undefined);
     }
     setNotice(`Share link: ${url}`);
+  }
+
+  function handleCheckout(plan: 'pro' | 'agency'): void {
+    if (!project) return;
+    void guard(async () => {
+      const { url } = await api.createCheckout(project.id, plan);
+      window.location.assign(url);
+    });
   }
 
   function handleSaveBranding(event: FormEvent): void {
@@ -496,6 +505,37 @@ export default function App() {
             </section>
 
             <section className="panel">
+              <h2>Plan</h2>
+              <p>
+                Current plan: <strong>{project.plan}</strong> · target limit:{' '}
+                {TARGET_LIMITS[project.plan] ?? 1}
+              </p>
+              <div className="row">
+                {project.plan === 'free' && (
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => handleCheckout('pro')}
+                  >
+                    Upgrade to Pro
+                  </button>
+                )}
+                {project.plan !== 'agency' && (
+                  <button
+                    type="button"
+                    className={project.plan === 'free' ? 'btn btn-ghost' : 'btn btn-primary'}
+                    onClick={() => handleCheckout('agency')}
+                  >
+                    Upgrade to Agency
+                  </button>
+                )}
+                {project.plan === 'agency' && (
+                  <span className="muted">You are on the top plan.</span>
+                )}
+              </div>
+            </section>
+
+            <section className="panel">
               <h2>Branding (white-label)</h2>
               <p className="muted small">Shown on client-facing reports.</p>
               <form onSubmit={handleSaveBranding} className="form-grid">
@@ -538,6 +578,7 @@ export default function App() {
                   <thead>
                     <tr>
                       <th>Name</th>
+                      <th>Plan</th>
                       <th>Created</th>
                       <th></th>
                     </tr>
@@ -553,6 +594,9 @@ export default function App() {
                           >
                             {item.name}
                           </button>
+                        </td>
+                        <td>
+                          <span className="badge">{item.plan}</span>
                         </td>
                         <td>{formatDate(item.createdAt)}</td>
                         <td className="right">

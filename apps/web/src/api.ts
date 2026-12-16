@@ -45,6 +45,11 @@ export const api = {
     id: string,
     patch: { name?: string; brandName?: string | null; brandColor?: string | null },
   ) => request<Project>(`/api/projects/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+  createCheckout: (projectId: string, plan: 'pro' | 'agency') =>
+    request<{ url: string }>(`/api/projects/${projectId}/checkout`, {
+      method: 'POST',
+      body: JSON.stringify({ plan }),
+    }),
   deleteProject: (id: string) => request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
 
   listTargets: (projectId: string) =>

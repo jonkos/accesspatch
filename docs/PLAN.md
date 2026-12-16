@@ -39,7 +39,7 @@ hosted SaaS-ready).
 1. [x] Shopify REST integration for store pages
 2. [x] Plans and limits: project plan field, migration, enforcement
 3. [x] Stripe billing: checkout session + webhook plan updates
-4. [ ] Dashboard: plan display + upgrade button
+4. [x] Dashboard: plan display + upgrade button
 5. [ ] Production hardening: compose healthchecks, deploy docs, docker build
        in CI
 6. [ ] Docs/site update, final build/tests/CI

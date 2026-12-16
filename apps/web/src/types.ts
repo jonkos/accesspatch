@@ -3,6 +3,9 @@ export interface Project {
   name: string;
   brandName: string | null;
   brandColor: string | null;
+  plan: 'free' | 'pro' | 'agency';
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
   createdAt: string;
 }
 
