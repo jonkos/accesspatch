@@ -179,6 +179,8 @@ Later add-ons: human audit / VPAT pack.
   fixed and regressed issues, manual send, worker scheduling (done)
 - **v1.11** — `meta-viewport` and `input-image-alt` rules/fixers, Ghost Admin
   API and Drupal JSON:API integrations (done)
+- **v1.12** — agency evidence pack: ZIP export of manifest, project data,
+  issues, scans, fixes, HTML reports and audit log in CSV + JSON (done)
 
 ## 11. Non-goals
 

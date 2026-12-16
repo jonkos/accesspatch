@@ -91,7 +91,22 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 | PATCH | `/api/projects/:id` | `{ "name"?, "brandName"?, "brandColor"?, "digestFrequency"? }` | `digestFrequency`: `off` (default), `daily`, `weekly` |
 | DELETE | `/api/projects/:id` | — | 204, cascades |
 | POST | `/api/projects/:id/digest` | — | owner or admin token; sends a manual digest to project members now |
+| GET | `/api/projects/:id/evidence` | — | any project member; ZIP download (`application/zip`) with evidence pack |
 | GET | `/api/projects/:id/audit?limit=50&offset=0` | — | newest first; limit 1–100 (default 50); any project member |
+
+### Evidence pack
+
+`GET /api/projects/:id/evidence` returns a ZIP named
+`accesspatch-evidence-<project>-<date>.zip` containing:
+
+- `manifest.json` — format version, generated time, project summary, counts and file list
+- `project.json` — project, targets and members
+- `targets.csv`, `issues.csv` + `issues.json`, `scans.csv`, `fixes.csv`
+- `audit-log.csv` + `audit-log.json` (up to 1000 most recent events)
+- `reports.csv` + `reports.json` and `reports/<reportId>.html` for each stored report
+
+Exports are read-only and available to project members (viewer and above). Each
+export records an `evidence.exported` audit event.
 
 ### Email digests
 
@@ -112,7 +127,8 @@ optional `metadata` and `createdAt`. Actions include `project.created`,
 `project.updated`, `member.added/updated/removed`, `invite.created/revoked/accepted`,
 `target.created/updated/deleted`, `scan.completed/failed`, `fix.created/updated`,
 `report.created`, `pull_request.opened`, `wordpress.applied`, `shopify.applied`,
-`ghost.applied`, `drupal.applied`, `plan.changed` and `digest.sent`. Rows are returned newest first, support `limit`/`offset` paging
+`ghost.applied`, `drupal.applied`, `plan.changed`, `digest.sent` and
+`evidence.exported`. Rows are returned newest first, support `limit`/`offset` paging
 and are removed when the project is deleted. Most recent events are also shown
 in the dashboard **Recent activity** panel.
 

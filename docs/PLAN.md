@@ -126,3 +126,11 @@ hosted SaaS-ready).
 3. [x] `packages/drupal`: Drupal JSON:API client, node fixer + tests
 4. [x] API: ghost/drupal apply endpoints, env wiring, audit events + tests
 5. [x] Dashboard apply buttons, docs/site update, final build/tests/CI
+
+## v1.12 — agency evidence pack
+
+1. [x] Evidence pack builder: manifest, project, issues, scans, fixes, reports,
+       audit log as CSV + JSON and report HTML files in a ZIP
+2. [x] API: `GET /api/projects/:id/evidence`, access control, audit event + tests
+3. [x] Dashboard: evidence pack panel + ZIP download + e2e test
+4. [x] Docs/site update, final build/tests/CI

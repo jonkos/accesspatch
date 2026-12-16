@@ -71,6 +71,9 @@ AccessPatch does the fixing in your repository:
   integration and plan activity is recorded with actor and timestamp, shown
   in the dashboard **Recent activity** panel and served by
   `GET /api/projects/:id/audit`
+- **Agency evidence pack**: `GET /api/projects/:id/evidence` and the dashboard
+  **Download evidence pack (ZIP)** button export project metadata, targets,
+  issues, scans, fixes, HTML reports and the audit log as CSV + JSON
 - **GitHub pull-request fixes**: token or GitHub App authentication, push
   webhooks, and an **Open pull request** button in the dashboard
 - **WordPress integration** (`packages/wordpress`), **Shopify integration**
@@ -235,6 +238,8 @@ docs/GITHUB_APP.md GitHub App setup
   and regressed issues, opt-in settings, manual send and worker scheduling (done)
 - **v1.11** — more rules/fixers (`meta-viewport`, `input-image-alt`), Ghost
   Admin API and Drupal JSON:API integrations (done)
+- **v1.12** — agency evidence pack ZIP export: manifest, project data, issues,
+  scans, fixes, HTML reports and audit log in CSV + JSON (done)
 
 ## License
 
