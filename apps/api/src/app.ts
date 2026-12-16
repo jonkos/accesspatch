@@ -26,6 +26,14 @@ import {
   type ShopifyClient,
 } from '@accesspatch/shopify';
 import {
+  applyFixesToGhost,
+  type GhostClient,
+} from '@accesspatch/ghost';
+import {
+  applyFixesToDrupal,
+  type DrupalClient,
+} from '@accesspatch/drupal';
+import {
   isPaidPlan,
   scanLimit,
   scheduleAllowed,
@@ -68,6 +76,8 @@ export interface AppOptions {
   githubWebhookSecret?: string;
   wordpressClient?: WordPressClient;
   shopifyClient?: ShopifyClient;
+  ghostClient?: GhostClient;
+  drupalClient?: DrupalClient;
   billingClient?: BillingClient;
   publicUrl?: string;
   allowRegistration?: boolean;
@@ -1415,6 +1425,77 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         return reply
           .code(502)
           .send({ error: err instanceof Error ? err.message : 'Shopify request failed' });
+      }
+    },
+  );
+
+  // Ghost
+  app.post<{ Params: { id: string } }>(
+    '/api/targets/:id/ghost/apply',
+    async (request, reply) => {
+      const target = await repo.getTarget(request.params.id);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'write');
+      if (denied) return;
+
+      const client = options.ghostClient;
+      if (!client) {
+        return reply.code(400).send({
+          error: 'Ghost is not configured (set GHOST_ADMIN_URL and GHOST_ADMIN_API_KEY)',
+        });
+      }
+
+      try {
+        const result = await applyFixesToGhost(client);
+        if (result.changes.length === 0) {
+          return { applied: 0, pages: [], message: 'No fixable Ghost pages found.' };
+        }
+        const fixesRecorded = await recordAppliedFixes(repo, target.id);
+        await recordAudit(request, target.projectId, 'ghost.applied', 'target', target.id, {
+          applied: result.changes.length,
+          fixesRecorded,
+        });
+        return { applied: result.changes.length, pages: result.changes, fixesRecorded };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send({ error: err instanceof Error ? err.message : 'Ghost request failed' });
+      }
+    },
+  );
+
+  // Drupal
+  app.post<{ Params: { id: string } }>(
+    '/api/targets/:id/drupal/apply',
+    async (request, reply) => {
+      const target = await repo.getTarget(request.params.id);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'write');
+      if (denied) return;
+
+      const client = options.drupalClient;
+      if (!client) {
+        return reply.code(400).send({
+          error:
+            'Drupal is not configured (set DRUPAL_BASE_URL and DRUPAL_ACCESS_TOKEN or DRUPAL_USERNAME + DRUPAL_PASSWORD)',
+        });
+      }
+
+      try {
+        const result = await applyFixesToDrupal(client);
+        if (result.changes.length === 0) {
+          return { applied: 0, pages: [], message: 'No fixable Drupal pages found.' };
+        }
+        const fixesRecorded = await recordAppliedFixes(repo, target.id);
+        await recordAudit(request, target.projectId, 'drupal.applied', 'target', target.id, {
+          applied: result.changes.length,
+          fixesRecorded,
+        });
+        return { applied: result.changes.length, pages: result.changes, fixesRecorded };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send({ error: err instanceof Error ? err.message : 'Drupal request failed' });
       }
     },
   );

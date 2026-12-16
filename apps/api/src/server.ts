@@ -3,6 +3,8 @@ import { createPool, createRepository, runMigrations } from '@accesspatch/store'
 import { createGitHubAppClient } from '@accesspatch/github';
 import { createWordPressClient } from '@accesspatch/wordpress';
 import { createShopifyClient } from '@accesspatch/shopify';
+import { createGhostClient } from '@accesspatch/ghost';
+import { createDrupalClient } from '@accesspatch/drupal';
 import { createStripeBillingClient } from '@accesspatch/billing';
 import { buildApp } from './app.js';
 import { createMailerFromEnv } from './mailer.js';
@@ -56,6 +58,28 @@ async function main(): Promise<void> {
         })
       : undefined;
 
+  const ghostUrl = process.env.GHOST_ADMIN_URL;
+  const ghostKey = process.env.GHOST_ADMIN_API_KEY;
+  const ghostClient =
+    ghostUrl && ghostKey
+      ? createGhostClient({ adminUrl: ghostUrl, adminApiKey: ghostKey })
+      : undefined;
+
+  const drupalUrl = process.env.DRUPAL_BASE_URL;
+  const drupalToken = process.env.DRUPAL_ACCESS_TOKEN;
+  const drupalUser = process.env.DRUPAL_USERNAME;
+  const drupalPass = process.env.DRUPAL_PASSWORD;
+  const drupalClient =
+    drupalUrl && (drupalToken || (drupalUser && drupalPass))
+      ? createDrupalClient({
+          baseUrl: drupalUrl,
+          accessToken: drupalToken,
+          username: drupalUser,
+          password: drupalPass,
+          nodeType: process.env.DRUPAL_NODE_TYPE,
+        })
+      : undefined;
+
   const stripeKey = process.env.STRIPE_SECRET_KEY;
   const billingClient = stripeKey
     ? createStripeBillingClient({
@@ -81,6 +105,8 @@ async function main(): Promise<void> {
     githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
     wordpressClient,
     shopifyClient,
+    ghostClient,
+    drupalClient,
     billingClient,
     publicUrl,
     allowRegistration: process.env.ACCESS_PATCH_REGISTRATION !== '0',
