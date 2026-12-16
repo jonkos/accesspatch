@@ -48,6 +48,8 @@ const hasWeb = existsSync(`${webDir}/index.html`);
 
       await page.goto(baseUrl, { waitUntil: 'load' });
       await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Start with one site', exact: true }).waitFor();
+      await page.getByText(/Sample data/).waitFor();
 
       await page.getByLabel('Project name').fill('E2E project');
       await page.getByRole('button', { name: 'Create project', exact: true }).click();
@@ -81,6 +83,7 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('button', { name: 'Account project', exact: true }).click();
       await page.getByRole('heading', { name: 'Account project', exact: true }).waitFor();
       await page.getByText(/targets 0\/1/).waitFor();
+      await page.getByRole('heading', { name: 'No targets yet', exact: true }).waitFor();
       await page.getByRole('heading', { name: 'Recent activity', exact: true }).waitFor();
       await page.getByText('project.created', { exact: true }).waitFor();
 

@@ -1119,23 +1119,34 @@ export default function App() {
           />
         ) : project ? (
           <>
-            <div className="head-row">
-              <div>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={resetToProjects}>
-                  ← Projects
-                </button>
+            <header className="page-head">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={resetToProjects}>
+                ← Projects
+              </button>
+              <p className="kicker">Project</p>
+              <div className="title-row">
                 <h1>{project.name}</h1>
+                <span className="badge">{project.plan}</span>
               </div>
+              <p className="lead">Targets, team, reports and evidence for this project.</p>
+            </header>
+            <div className="row page-actions">
               <button type="button" className="btn btn-ghost" onClick={handleDeleteProject}>
                 Delete project
               </button>
             </div>
-            <p className="muted">Targets monitored in this project.</p>
 
             <section className="panel">
               <h2>Targets</h2>
               {targets.length === 0 ? (
-                <p className="muted">No targets yet.</p>
+                <div className="empty-state">
+                  <p className="kicker">Next step</p>
+                  <h3>No targets yet</h3>
+                  <p>Add a target URL below to run your first scan and see issues.</p>
+                  <a className="btn btn-primary btn-sm" href="#add-target">
+                    Add a target
+                  </a>
+                </div>
               ) : (
                 <table>
                   <thead>
@@ -1183,7 +1194,7 @@ export default function App() {
               )}
             </section>
 
-            <section className="panel">
+            <section className="panel" id="add-target">
               <h2>Add target</h2>
               <form onSubmit={handleCreateTarget} className="form-grid">
                 <label htmlFor="target-name">Name</label>
@@ -1247,7 +1258,9 @@ export default function App() {
             <section className="panel">
               <h2>Members</h2>
               {members.length === 0 ? (
-                <p className="muted">No members yet.</p>
+                <div className="empty-state compact">
+                  <p>No members yet. Invite a teammate below to collaborate.</p>
+                </div>
               ) : (
                 <table>
                   <thead>
@@ -1464,7 +1477,9 @@ export default function App() {
             <section className="panel">
               <h2>Recent activity</h2>
               {auditEvents.length === 0 ? (
-                <p className="muted">No activity yet.</p>
+                <div className="empty-state compact">
+                  <p>No activity yet. Project changes, scans and fixes will appear here.</p>
+                </div>
               ) : (
                 <table>
                   <thead>
@@ -1521,16 +1536,129 @@ export default function App() {
           </>
         ) : (
           <>
-            <h1>Projects</h1>
-            <p className="muted">
-              Accessibility monitoring and source-code fixes across your sites.
-            </p>
+            <header className="page-head">
+              <p className="kicker">Workspace</p>
+              <h1>Projects</h1>
+              <p className="lead">
+                Accessibility monitoring and source-code fixes across your sites.
+              </p>
+            </header>
 
-            <section className="panel">
-              <h2>All projects</h2>
-              {projects.length === 0 ? (
-                <p className="muted">No projects yet. Create one below.</p>
-              ) : (
+            {projects.length === 0 ? (
+              <>
+                <section className="panel onboarding">
+                  <p className="kicker">Start here</p>
+                  <h2>Start with one site</h2>
+                  <p className="muted">
+                    Create a project per site or client, add a target, then scan and fix. You
+                    can invite teammates and export compliance evidence at any point.
+                  </p>
+                  <ol className="onboarding-steps">
+                    <li>
+                      <span className="onboarding-num">01</span>
+                      <div>
+                        <strong>Create a project</strong>
+                        <p>One workspace per site or client.</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span className="onboarding-num">02</span>
+                      <div>
+                        <strong>Add a target</strong>
+                        <p>URL plus optional GitHub repo or CMS details.</p>
+                      </div>
+                    </li>
+                    <li>
+                      <span className="onboarding-num">03</span>
+                      <div>
+                        <strong>Scan, fix, export</strong>
+                        <p>Review issues, open fixes and download an evidence pack.</p>
+                      </div>
+                    </li>
+                  </ol>
+                  <div className="onboarding-actions">
+                    <a className="btn btn-primary btn-sm" href="#new-project">
+                      Create your first project
+                    </a>
+                  </div>
+                </section>
+
+                <section className="panel demo-panel">
+                  <p className="kicker">Preview</p>
+                  <h2>What your dashboard will show</h2>
+                  <p className="muted small">
+                    Sample data — once you add a target and run a scan, this table fills with
+                    your own issues, severities and fix states.
+                  </p>
+                  <div className="demo-table">
+                    <table>
+                      <caption>Sample issue preview</caption>
+                      <thead>
+                        <tr>
+                          <th>Rule</th>
+                          <th>WCAG</th>
+                          <th>Severity</th>
+                          <th>Status</th>
+                          <th>Fix</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td>
+                            image-alt
+                            <div className="muted small">Image is missing an alt attribute.</div>
+                          </td>
+                          <td>1.1.1</td>
+                          <td>
+                            <span className="badge sev-critical">critical</span>
+                          </td>
+                          <td>
+                            <span className="badge status-open">open</span>
+                          </td>
+                          <td>
+                            <span className="badge">pr_opened</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>
+                            form-label
+                            <div className="muted small">Form control has no label.</div>
+                          </td>
+                          <td>3.3.2</td>
+                          <td>
+                            <span className="badge sev-serious">serious</span>
+                          </td>
+                          <td>
+                            <span className="badge status-open">open</span>
+                          </td>
+                          <td>
+                            <span className="badge">proposed</span>
+                          </td>
+                        </tr>
+                        <tr>
+                          <td>
+                            heading-order
+                            <div className="muted small">Heading levels should not skip levels.</div>
+                          </td>
+                          <td>1.3.1</td>
+                          <td>
+                            <span className="badge sev-moderate">moderate</span>
+                          </td>
+                          <td>
+                            <span className="badge status-fixed">fixed</span>
+                          </td>
+                          <td>
+                            <span className="badge status-applied">applied</span>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </>
+            ) : (
+              <section className="panel">
+                <h2>All projects</h2>
                 <table>
                   <thead>
                     <tr>
@@ -1569,10 +1697,10 @@ export default function App() {
                     ))}
                   </tbody>
                 </table>
-              )}
-            </section>
+              </section>
+            )}
 
-            <section className="panel">
+            <section className="panel" id="new-project">
               <h2>New project</h2>
               <form onSubmit={handleCreateProject} className="row">
                 <label htmlFor="project-name">Project name</label>
@@ -1721,7 +1849,14 @@ function TargetView(props: TargetViewProps) {
         </div>
 
         {issues.length === 0 ? (
-          <p className="muted">No issues for this filter.</p>
+          <div className="empty-state compact">
+            <h3>{props.issueFilter === 'all' ? 'No issues yet' : 'No matching issues'}</h3>
+            <p>
+              {props.issueFilter === 'all'
+                ? 'Run a scan to see WCAG issues for this target.'
+                : 'Try a different status filter.'}
+            </p>
+          </div>
         ) : (
           <table>
             <thead>
@@ -1810,7 +1945,9 @@ function TargetView(props: TargetViewProps) {
         </div>
 
         {reports.length === 0 ? (
-          <p className="muted">No reports yet.</p>
+          <div className="empty-state compact">
+            <p>No reports yet. Generate one above to create dated evidence.</p>
+          </div>
         ) : (
           <table>
             <thead>
@@ -1860,7 +1997,9 @@ function TargetView(props: TargetViewProps) {
       <section className="panel">
         <h2>Scans</h2>
         {scans.length === 0 ? (
-          <p className="muted">No scans yet.</p>
+          <div className="empty-state compact">
+            <p>No scans yet. Run a scan to start tracking regressions.</p>
+          </div>
         ) : (
           <table>
             <thead>
