@@ -14,6 +14,8 @@ export {
   fixTableHeaderScope,
   fixSkipLink,
   fixPositiveTabindex,
+  fixMetaViewport,
+  fixInputImageAlt,
   fixers,
   fixerCatalog,
 } from './fix/index.js';
