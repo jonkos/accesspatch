@@ -7,7 +7,7 @@ import {
   type Issue,
   type Severity,
 } from '@accesspatch/core';
-import { scanUrl } from '@accesspatch/scanner';
+import { crawlSite, scanUrl } from '@accesspatch/scanner';
 
 export interface IssueSummary {
   total: number;
@@ -130,6 +130,41 @@ async function fetchHtml(url: string, timeoutMs: number): Promise<{ url: string;
   return {
     url: response.url || parsed.toString(),
     html: new TextDecoder().decode(Buffer.concat(chunks)),
+  };
+}
+
+export interface SitePageResult extends ScanResult {
+  url: string;
+}
+
+export interface SiteScanResult {
+  startUrl: string;
+  pages: SitePageResult[];
+  totalIssues: number;
+  truncated: boolean;
+  summary: IssueSummary;
+}
+
+export async function scanSiteForAgent(
+  url: string,
+  options: { maxPages?: number; timeoutMs?: number } = {},
+): Promise<SiteScanResult> {
+  const crawled = await crawlSite(url, {
+    maxPages: options.maxPages,
+    timeoutMs: options.timeoutMs,
+  });
+  const pages = crawled.pages.map((page) => ({
+    url: page.url,
+    issues: page.issues,
+    summary: summarizeIssues(page.issues),
+  }));
+  const allIssues = pages.flatMap((page) => page.issues);
+  return {
+    startUrl: crawled.startUrl,
+    pages,
+    totalIssues: allIssues.length,
+    truncated: crawled.truncated,
+    summary: summarizeIssues(allIssues),
   };
 }
 

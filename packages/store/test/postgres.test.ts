@@ -114,6 +114,7 @@ const langIssue: Issue = {
       name: 'PG',
       passwordHash: 'hash',
     });
+    expect((await repo.listUsers()).map((item) => item.email)).toContain('pg@example.com');
     const session = await repo.createSession({
       userId: user.id,
       tokenHash: 'pgth',

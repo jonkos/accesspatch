@@ -4,6 +4,7 @@ import AdminPanel from './Admin';
 import PublicScanPage from './PublicScan';
 import type {
   AdminAnalytics,
+  AdminUser,
   AuditEvent,
   IssueRecord,
   Project,
@@ -140,6 +141,7 @@ export default function App() {
   );
   const [adminDays, setAdminDays] = useState(30);
   const [adminAnalytics, setAdminAnalytics] = useState<AdminAnalytics | null>(null);
+  const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
   const [showTokenForm, setShowTokenForm] = useState(false);
   const [tokenInput, setTokenInput] = useState(getToken() ?? '');
   const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot'>('login');
@@ -192,7 +194,12 @@ export default function App() {
     if (view !== 'admin') return;
     if (authKind !== 'admin' && authKind !== 'open') return;
     void guard(async () => {
-      setAdminAnalytics(await api.getAdminAnalytics(adminDays));
+      const [analytics, users] = await Promise.all([
+        api.getAdminAnalytics(adminDays),
+        api.listAdminUsers(),
+      ]);
+      setAdminAnalytics(analytics);
+      setAdminUsers(users);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view, authKind, adminDays]);
@@ -676,6 +683,27 @@ export default function App() {
     }
   }
 
+  function openProjectFromAdmin(next: Project): void {
+    setView('projects');
+    if (window.location.pathname === '/admin') window.history.replaceState({}, '', '/');
+    handleOpenProject(next);
+  }
+
+  function handleDownloadAdminLeads(): void {
+    void guard(async () => {
+      const blob = await api.downloadAdminLeads();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'accesspatch-leads.csv';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setNotice('Leads CSV downloaded.');
+    });
+  }
+
   function handleEmailAuth(event: FormEvent): void {
     event.preventDefault();
     setError(null);
@@ -766,6 +794,7 @@ export default function App() {
         setAuthKind(null);
         setView('projects');
         setAdminAnalytics(null);
+        setAdminUsers([]);
         if (window.location.pathname === '/admin') window.history.replaceState({}, '', '/');
         setShowAccount(false);
         setAccountEmail('');
@@ -782,6 +811,7 @@ export default function App() {
   function resetToProjects(): void {
     setView('projects');
     setAdminAnalytics(null);
+    setAdminUsers([]);
     if (window.location.pathname === '/admin') window.history.replaceState({}, '', '/');
     setProject(null);
     setTarget(null);
@@ -1151,10 +1181,14 @@ export default function App() {
           authKind === 'admin' || authKind === 'open' ? (
             <AdminPanel
               analytics={adminAnalytics}
+              users={adminUsers}
+              projects={projects}
               days={adminDays}
               loading={loading}
               onDaysChange={setAdminDays}
               onBack={resetToProjects}
+              onOpenProject={openProjectFromAdmin}
+              onDownloadLeads={handleDownloadAdminLeads}
             />
           ) : (
             <section className="panel">

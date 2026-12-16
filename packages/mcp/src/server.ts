@@ -5,6 +5,7 @@ import {
   listFixesForAgent,
   listRulesForAgent,
   scanHtmlForAgent,
+  scanSiteForAgent,
   scanUrlForAgent,
 } from './index.js';
 
@@ -49,6 +50,34 @@ export function createAccessPatchMcpServer(): McpServer {
     async ({ url, render, timeoutMs }) => {
       try {
         return textResult(await scanUrlForAgent(url, { render, timeoutMs }));
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
+
+  server.registerTool(
+    'scan_site',
+    {
+      title: 'Scan same-origin pages of a site',
+      description:
+        'Crawl same-origin pages from a URL (default 10 pages, max 50) and scan each with the static HTML rule engine. Returns per-page issues, summaries and a combined summary. Works with local dev servers.',
+      inputSchema: z.object({
+        url: z.string().describe('http:// or https:// URL to start crawling from'),
+        maxPages: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe('Maximum same-origin pages to scan (default 10)'),
+        timeoutMs: z.number().int().positive().max(120000).optional().describe('Per-request timeout in milliseconds'),
+      }),
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async ({ url, maxPages, timeoutMs }) => {
+      try {
+        return textResult(await scanSiteForAgent(url, { maxPages, timeoutMs }));
       } catch (err) {
         return errorResult(err);
       }

@@ -3,6 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { FastifyInstance } from 'fastify';
 import { InMemoryRepository } from '@accesspatch/store';
 import { buildApp } from '../src/app.js';
+import type { MailMessage } from '../src/mailer.js';
 import {
   fetchPublicHtml,
   InvalidScanUrlError,
@@ -65,6 +66,7 @@ describe('Public scan endpoint', () => {
   let app: FastifyInstance;
   let server: Server;
   let pageUrl: string;
+  const sent: MailMessage[] = [];
 
   beforeAll(async () => {
     server = createServer((request, response) => {
@@ -92,6 +94,13 @@ describe('Public scan endpoint', () => {
       repo: new InMemoryRepository(),
       token: 'admin-token',
       webDir: null,
+      publicUrl: 'https://accesspatch.test',
+      leadNotificationEmails: ['owner@example.com'],
+      mailer: {
+        send: async (message) => {
+          sent.push(message);
+        },
+      },
       publicScan: { allowPrivateUrls: true, rateLimit: { max: 20 } },
     });
   });
@@ -157,6 +166,10 @@ describe('Public scan endpoint', () => {
     });
     expect(lead.statusCode).toBe(200);
     expect(lead.json()).toEqual({ ok: true });
+    expect(sent).toHaveLength(1);
+    expect(sent[0].to).toBe('owner@example.com');
+    expect(sent[0].text).toContain('lead@example.com');
+    expect(sent[0].text).toContain(`${pageUrl}`);
     const badLead = await app.inject({
       method: 'POST',
       url: `/api/public/scan/${shareToken}/email`,
@@ -203,6 +216,45 @@ describe('Public scan endpoint', () => {
     expect(summary.topPages.map((item: { path: string }) => item.path)).toContain(
       '/free-accessibility-checker.html',
     );
+
+    const registered = await app.inject({
+      method: 'POST',
+      url: '/api/auth/register',
+      payload: { email: 'admin-list@example.com', password: 'password123' },
+    });
+    expect(registered.statusCode).toBe(201);
+    const users = await app.inject({
+      method: 'GET',
+      url: '/api/admin/users',
+      headers: { authorization: 'Bearer admin-token' },
+    });
+    expect(users.statusCode).toBe(200);
+    expect(users.json().map((user: { email: string }) => user.email)).toContain(
+      'admin-list@example.com',
+    );
+    const usersDenied = await app.inject({
+      method: 'GET',
+      url: '/api/admin/users',
+      headers: { authorization: `Bearer ${registered.json().token}` },
+    });
+    expect(usersDenied.statusCode).toBe(403);
+
+    const csv = await app.inject({
+      method: 'GET',
+      url: '/api/admin/leads.csv',
+      headers: { authorization: 'Bearer admin-token' },
+    });
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.headers['content-disposition']).toContain('accesspatch-leads.csv');
+    expect(csv.body).toContain('lead_email');
+    expect(csv.body).toContain('lead@example.com');
+    const csvDenied = await app.inject({
+      method: 'GET',
+      url: '/api/admin/leads.csv',
+      headers: { authorization: `Bearer ${registered.json().token}` },
+    });
+    expect(csvDenied.statusCode).toBe(403);
   });
 
   it('returns helpful errors for non-HTML and failed pages', async () => {

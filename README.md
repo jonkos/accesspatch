@@ -31,32 +31,36 @@ AccessPatch does the fixing in your repository:
 - Rule engine with WCAG rules: `html-has-lang`, `document-title`, `image-alt`,
   `link-name`, `button-name`, `form-label`, `iframe-title`, `th-scope`, `skip-link`,
   `positive-tabindex`, `empty-heading`, `heading-order`, `meta-viewport`,
-  `input-image-alt`
+  `input-image-alt`, `meta-refresh`, `aria-hidden-focus`
 - **Playwright + axe-core URL scanner** (`packages/scanner`): renders pages in
   headless Chromium and runs axe-core, mapped to WCAG issues
 - **Public scan demo**: `/scan` page and `POST /api/public/scan` — no account
   needed; scans one public URL with static rules, rate-limited per IP, with
   SSRF-safe URL validation and redirect checks, shareable result links and
-  optional email capture
+  optional email capture (optional lead-notification email to `LEAD_NOTIFICATION_EMAIL`)
 - **First-party usage analytics**: anonymous pageview beacon on the site,
   per-IP rate limits on every public endpoint, an admin stats endpoint
   (`GET /api/admin/analytics`) covering scans, pageviews, leads and top pages,
-  and an **Admin overview** panel at `/admin` for admin-token sessions
+  an **Admin overview** panel at `/admin` for admin-token sessions (projects,
+  users, active days and lead CSV export)
 - **SEO / use-case guide pages** in `apps/site`: free checker, EAA for
   ecommerce, accessiBe alternative and scanner alternative, with sitemap and
   robots.txt
-- **MCP server** (`packages/mcp`): stdio server with `scan_url`, `scan_html`,
-  `fix_html`, `list_fixes` and `list_rules` tools for AI coding agents
-  ([docs/MCP.md](docs/MCP.md))
+- **MCP server** (`packages/mcp`): stdio server with `scan_url`, `scan_site`,
+  `scan_html`, `fix_html`, `list_fixes` and `list_rules` tools for AI coding
+  agents ([docs/MCP.md](docs/MCP.md)); publishable as `@accesspatch/mcp`
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
   `fixHtmlLang` sets `lang` when an explicit language is provided;
   `fixDocumentTitle` adds or fills `<title>`; `fixIframeTitle` adds iframe titles;
   `fixFormLabel` adds `aria-label` from placeholders; `fixTableHeaderScope` adds
   `scope` to `<th>`; `fixSkipLink` inserts a skip link; `fixPositiveTabindex`
   resets positive `tabindex` to 0; `fixMetaViewport` removes zoom-blocking
-  viewport directives; `fixInputImageAlt` labels image inputs; `fixHtml` applies
-  all fixers
+  viewport directives; `fixInputImageAlt` labels image inputs;
+  `fixAriaHiddenFocus` removes `aria-hidden` from elements with focusable
+  content; `fixHtml` applies all fixers
 - `accesspatch scan <url|file> [--render] [--json]` CLI
+- `accesspatch crawl <url> [--max-pages N] [--json]` CLI: same-origin site crawl
+  with static rules
 - `accesspatch fix <file|dir> [--write]` CLI
 - **English landing site** in `apps/site` (deployed to GitHub Pages)
 - GitHub Action (`.github/workflows/accesspatch-fix.yml`) that runs the fixer and
@@ -81,9 +85,10 @@ AccessPatch does the fixing in your repository:
   `ACCESS_PATCH_TOKEN` remains an admin token for automation)
 - **Usage visibility**: `GET /api/projects/:id/usage` and the dashboard plan
   panel show targets and 24h scans against plan limits
-- **Email digests**: per-project daily or weekly summaries of new, fixed and
-  regressed issues sent to project members (opt-in; manual **Send digest now**
-  button and `POST /api/projects/:id/digest`)
+- **Email digests and alerts**: per-project daily or weekly summaries of new,
+  fixed and regressed issues sent to project members (opt-in; manual **Send
+  digest now** button and `POST /api/projects/:id/digest`); scans also email
+  project members immediately when issues regress
 - **Project audit log**: project, member, target, scan, fix, report,
   integration and plan activity is recorded with actor and timestamp, shown
   in the dashboard **Recent activity** panel and served by
@@ -270,6 +275,9 @@ docs/MCP.md        MCP server and client configuration
   endpoint, SEO guide pages with sitemap/robots (done)
 - **v1.17** — admin overview: `/admin` dashboard panel for admin-token sessions
   with usage totals, top hosts/pages, active days and recent scan leads (done)
+- **v1.18** — proxy-aware per-IP limits, lead notification emails, admin
+  users/projects and leads CSV export, CLI/MCP site crawl, `meta-refresh` and
+  `aria-hidden-focus` rules, immediate regression alert emails (done)
 
 ## License
 

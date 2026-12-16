@@ -1,6 +1,7 @@
 import type { Repository, Target } from '@accesspatch/store';
 import { scheduleAllowed } from '@accesspatch/billing';
 import { runScan } from './runner.js';
+import type { Mailer } from './mailer.js';
 
 const INTERVALS_MS: Record<string, number> = {
   daily: 24 * 60 * 60 * 1000,
@@ -22,6 +23,8 @@ export interface SchedulerOptions {
   repo: Repository;
   render?: boolean;
   now?: () => Date;
+  mailer?: Mailer;
+  publicUrl?: string;
 }
 
 export class Scheduler {
@@ -31,7 +34,7 @@ export class Scheduler {
 
   /** Scans every target whose schedule is due and returns the scanned target ids. */
   async tick(): Promise<string[]> {
-    const { repo, render = false } = this.options;
+    const { repo, render = false, mailer, publicUrl } = this.options;
     const now = this.options.now ? this.options.now() : new Date();
     const targets = await repo.listTargets();
     const scanned: string[] = [];
@@ -48,7 +51,7 @@ export class Scheduler {
 
       this.running.add(target.id);
       try {
-        await runScan({ repo, target, render });
+        await runScan({ repo, target, render, mailer, publicUrl });
         scanned.push(target.id);
       } catch {
         // The failed scan is recorded on the scan row; keep processing others.

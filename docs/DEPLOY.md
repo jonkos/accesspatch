@@ -37,7 +37,10 @@ accesspatch.example.com {
 
 Core: `ACCESS_PATCH_TOKEN` (admin token, required for `/api/*` except health,
 auth and webhooks), `ACCESS_PATCH_REGISTRATION=0` (disable user signups),
-`PUBLIC_URL`, `WEB_PORT`, `ACCESS_PATCH_RENDER=1` (Playwright + axe-core scans;
+`PUBLIC_URL`, `ACCESS_PATCH_TRUST_PROXY` (proxy IP/CIDR list for real per-IP
+rate limits, e.g. `10.0.0.0/8` behind Sliplane; unset by default),
+`LEAD_NOTIFICATION_EMAIL` (optional comma-separated addresses notified when a
+public scan captures a lead), `WEB_PORT`, `ACCESS_PATCH_RENDER=1` (Playwright + axe-core scans;
 Chromium is included in the API image), `ACCESS_PATCH_SCHEDULER_INTERVAL_MS`
 and `ACCESS_PATCH_DIGEST_INTERVAL_MS` (scheduler/digest tick intervals). The
 worker container sends scheduled scans and digests, so it receives the mail env
@@ -139,9 +142,12 @@ Migrations run automatically on API and worker startup and are recorded in
 - Project activity is stored in `audit_events` with actor, action, entity and
   metadata; events are removed when their project is deleted.
 - The public `/scan` page and `POST /api/public/scan` need no account and are
-  rate-limited per IP in memory (5 scans / 10 minutes by default). Private,
-  loopback and link-local addresses and redirects to them are rejected; the
-  demo uses static rules only. If exposed broadly, consider an edge rate limit
-  as well, since the in-memory limiter resets on restart and is per instance.
+  rate-limited per IP in memory (5 scans / 10 minutes by default). Behind a
+  reverse proxy, set `ACCESS_PATCH_TRUST_PROXY` to the proxy IP/CIDR list so
+  `request.ip` is the real client; never trust arbitrary forwarded headers from
+  the public internet. Private, loopback and link-local addresses and redirects
+  to them are rejected; the demo uses static rules only. If exposed broadly,
+  consider an edge rate limit as well, since the in-memory limiter resets on
+  restart and is per instance.
 - Nothing is auto-merged: source fixes always land as reviewable pull requests
   or stored fix records.

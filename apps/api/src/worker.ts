@@ -11,12 +11,13 @@ async function main(): Promise<void> {
   if (pool) await runMigrations(pool);
 
   const repo = createRepository(pool ? { pool } : {});
-  const scheduler = new Scheduler({ repo, render });
   const mailer = createMailerFromEnv();
+  const publicUrl = process.env.PUBLIC_URL;
+  const scheduler = new Scheduler({ repo, render, mailer, publicUrl });
   const digestScheduler = new DigestScheduler({
     repo,
     mailer,
-    publicUrl: process.env.PUBLIC_URL,
+    publicUrl,
   });
   const intervalMs = Number(process.env.ACCESS_PATCH_SCHEDULER_INTERVAL_MS ?? 60000);
   const timer = scheduler.start(intervalMs);

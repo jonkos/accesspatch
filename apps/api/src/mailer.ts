@@ -212,6 +212,76 @@ export function digestEmail(input: DigestEmailInput): MailMessage {
   return { to: input.to, subject, text: lines.join('\n'), html };
 }
 
+
+export function leadNotificationEmail(input: {
+  to: string;
+  leadEmail: string;
+  url: string;
+  shareUrl: string;
+  dashboardUrl: string;
+  totalIssues?: number;
+  fixableIssues?: number;
+  scannedAt?: string;
+}): MailMessage {
+  const subject = `New AccessPatch public scan lead: ${input.leadEmail}`;
+  const lines = [
+    'A visitor left an email on a public AccessPatch scan.',
+    '',
+    `Lead email: ${input.leadEmail}`,
+    `Scanned URL: ${input.url}`,
+    ...(input.scannedAt ? [`Scanned at: ${input.scannedAt}`] : []),
+    ...(typeof input.totalIssues === 'number'
+      ? [`Issues found: ${input.totalIssues} (${input.fixableIssues ?? 0} fixable)`]
+      : []),
+    '',
+    `Shared result: ${input.shareUrl}`,
+    `Admin overview: ${input.dashboardUrl}`,
+  ];
+  const html = [
+    '<p>A visitor left an email on a public AccessPatch scan.</p>',
+    `<p><strong>Lead email:</strong> <a href="mailto:${escapeHtml(input.leadEmail)}">${escapeHtml(input.leadEmail)}</a></p>`,
+    `<p><strong>Scanned URL:</strong> ${escapeHtml(input.url)}</p>`,
+    ...(input.scannedAt
+      ? [`<p><strong>Scanned at:</strong> ${escapeHtml(input.scannedAt)}</p>`]
+      : []),
+    ...(typeof input.totalIssues === 'number'
+      ? [
+          `<p><strong>Issues found:</strong> ${input.totalIssues} (${input.fixableIssues ?? 0} fixable)</p>`,
+        ]
+      : []),
+    `<p><a href="${escapeHtml(input.shareUrl)}">Open the shared scan result</a></p>`,
+    `<p><a href="${escapeHtml(input.dashboardUrl)}">Open the admin overview</a></p>`,
+  ].join('\n');
+  return { to: input.to, subject, text: lines.join('\n'), html };
+}
+
+
+export function regressionAlertEmail(input: {
+  to: string;
+  projectName: string;
+  targetName: string;
+  targetUrl: string;
+  regressed: number;
+  dashboardUrl: string;
+}): MailMessage {
+  const subject = `AccessPatch regression alert — ${input.targetName}`;
+  const lines = [
+    `AccessPatch found ${input.regressed} regressed issue(s) on ${input.targetName}.`,
+    `Project: ${input.projectName}`,
+    `Target: ${input.targetName} (${input.targetUrl})`,
+    '',
+    'A previously fixed issue appeared again in the latest scan.',
+    `Open the dashboard: ${input.dashboardUrl}`,
+  ];
+  const html = [
+    `<p>AccessPatch found <strong>${input.regressed}</strong> regressed issue(s) on <strong>${escapeHtml(input.targetName)}</strong>.</p>`,
+    `<p>Project: ${escapeHtml(input.projectName)}<br>Target: ${escapeHtml(input.targetName)} (${escapeHtml(input.targetUrl)})</p>`,
+    '<p>A previously fixed issue appeared again in the latest scan.</p>',
+    `<p><a href="${escapeHtml(input.dashboardUrl)}">Open the dashboard</a></p>`,
+  ].join('\n');
+  return { to: input.to, subject, text: lines.join('\n'), html };
+}
+
 function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')

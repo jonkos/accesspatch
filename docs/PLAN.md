@@ -177,3 +177,13 @@ hosted SaaS-ready).
 3. [x] Direct `/admin` route handling, back-to-projects flow and user-session
        denial
 4. [x] e2e coverage, docs/site update, build and deploy
+
+## v1.18 — hardening and depth
+
+1. [x] Trusted-proxy configuration for real per-IP rate limits behind Sliplane
+2. [x] Lead notification emails via `LEAD_NOTIFICATION_EMAIL` and Resend
+3. [x] Admin users/projects lists and leads CSV export
+4. [x] CLI `crawl` command and MCP `scan_site` tool for same-origin crawl
+5. [x] `meta-refresh` and `aria-hidden-focus` rules; `fixAriaHiddenFocus` fixer
+6. [x] Immediate regression alert emails to project members
+7. [x] Docs, tests, npm package metadata and deployment env

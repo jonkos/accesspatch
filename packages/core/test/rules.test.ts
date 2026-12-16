@@ -76,6 +76,29 @@ describe('fixHtml', () => {
   });
 });
 
+describe('additional rules and fixers', () => {
+  it('detects meta refresh and aria-hidden focusable content', () => {
+    const html = `<html lang="en"><head><title>x</title><meta http-equiv="refresh" content="5;url=/next"></head><body>
+      <div aria-hidden="true"><a href="/x">Hidden link</a></div>
+      <main id="main"><p>Content</p></main>
+    </body></html>`;
+    const ids = scanHtml(html).map((issue) => issue.ruleId);
+    expect(ids).toContain('meta-refresh');
+    expect(ids).toContain('aria-hidden-focus');
+  });
+
+  it('fixes aria-hidden focusable content and leaves safe aria-hidden content alone', () => {
+    const html = `<html lang="en"><head><title>x</title></head><body>
+      <div aria-hidden="true"><button>Menu</button></div>
+      <span aria-hidden="true">Decorative</span>
+    </body></html>`;
+    const fixed = fixHtml(html);
+    expect(fixed.applied).toContain('aria-hidden-focus');
+    expect(scanHtml(fixed.html).map((issue) => issue.ruleId)).not.toContain('aria-hidden-focus');
+    expect(fixed.html).toContain('aria-hidden="true"');
+  });
+});
+
 describe('fixImageAlt', () => {
   it('adds alt="" to images missing alt', () => {
     const html = `<html lang="en"><head><title>x</title></head><body>

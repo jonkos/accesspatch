@@ -9,6 +9,7 @@ import {
   listFixesForAgent,
   listRulesForAgent,
   scanHtmlForAgent,
+  scanSiteForAgent,
   scanUrlForAgent,
 } from '../src/index.js';
 
@@ -55,6 +56,33 @@ describe('MCP tool functions', () => {
     );
   });
 
+  it('crawls same-origin pages with scan_site', async () => {
+    const server: Server = createServer((request, response) => {
+      response.writeHead(200, { 'content-type': 'text/html' });
+      if (request.url === '/about') {
+        response.end(
+          '<!doctype html><html lang="en"><head><title>About</title></head><body><main><h1>About</h1></main></body></html>',
+        );
+        return;
+      }
+      response.end(
+        '<!doctype html><html lang="en"><head><title>Home</title></head><body><main><a href="/about">About</a><img src="a.png"></main></body></html>',
+      );
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const address = server.address();
+      if (!address || typeof address === 'string') throw new Error('No server address');
+      const result = await scanSiteForAgent(`http://127.0.0.1:${address.port}/`, {
+        maxPages: 5,
+      });
+      expect(result.pages).toHaveLength(2);
+      expect(result.totalIssues).toBeGreaterThanOrEqual(1);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
   it('scans a local URL with static rules', async () => {
     const server: Server = createServer((_request, response) => {
       response.writeHead(200, { 'content-type': 'text/html' });
@@ -98,7 +126,14 @@ const hasDist = existsSync(cliPath);
   it('lists the expected tools', async () => {
     const result = await client.listTools();
     const names = result.tools.map((tool) => tool.name).sort();
-    expect(names).toEqual(['fix_html', 'list_fixes', 'list_rules', 'scan_html', 'scan_url']);
+    expect(names).toEqual([
+      'fix_html',
+      'list_fixes',
+      'list_rules',
+      'scan_html',
+      'scan_site',
+      'scan_url',
+    ]);
     for (const tool of result.tools) {
       expect(tool.description).toBeTruthy();
       expect(tool.inputSchema).toBeTruthy();

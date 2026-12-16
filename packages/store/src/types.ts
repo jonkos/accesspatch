@@ -268,6 +268,7 @@ export interface Repository {
   listReports(targetId?: string): Promise<ReportRecord[]>;
 
   // Users and sessions
+  listUsers(): Promise<User[]>;
   createUser(input: { email: string; name?: string | null; passwordHash: string }): Promise<User>;
   getUser(id: string): Promise<User | null>;
   getUserByEmail(email: string): Promise<UserRecord | null>;

@@ -93,7 +93,8 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
   `404` for an unknown token. Per-IP rate limited (60 / 10 minutes).
 - `POST /api/public/scan/:token/email` — body `{ "email": "you@example.com" }`;
   saves the lead on the stored scan and returns `{ "ok": true }`. Per-IP rate
-  limited (5 / 10 minutes).
+  limited (5 / 10 minutes). When `LEAD_NOTIFICATION_EMAIL` is configured, each
+  configured address receives a notification (comma-separated).
 - `POST /api/public/analytics/pageview` — body `{ "path": "/", "referrer"?: "…", "site"?: "website" }`;
   records one anonymous pageview and returns `204`; `path` must start with `/`.
   Per-IP rate limited (120 / 10 minutes).
@@ -108,8 +109,15 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
   pageviews, leads, conversion rate), per-day counts, top hosts, top pages and
   recent leads for the last 1–365 days (default 30). In the dashboard, admin
   token sessions see this at `/admin` (the **Admin** button in the header).
+- `GET /api/admin/users` — admin/open only; lists registered users newest first.
+- `GET /api/admin/leads.csv` — admin/open only; CSV download of public scan
+  leads with `created_at`, `lead_email`, `url`, `hostname`, issues and
+  `share_url`.
 
-All public endpoints are rate-limited per IP (in-memory, per-process).
+All public endpoints are rate-limited per IP (in-memory, per-process). Behind
+a reverse proxy, set `ACCESS_PATCH_TRUST_PROXY` to the proxy IP/CIDR list (for
+example `10.0.0.0/8` on Sliplane), otherwise the proxy address is used for all
+clients.
 
 ## Projects
 
@@ -147,7 +155,8 @@ include open issue counts per target. Digests are opt-in (`digestFrequency` is
 project when there has been no issue activity in the window. The worker sends
 due digests; `POST /api/projects/:id/digest` sends one immediately (even when
 the frequency is `off`). The same mail provider env vars used for password
-reset and invitations are used for digests.
+reset and invitations are used for digests. When a scan finds regressed issues,
+project members also receive an immediate regression alert email.
 
 ### Audit log
 

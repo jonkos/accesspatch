@@ -192,6 +192,9 @@ Later add-ons: human audit / VPAT pack.
   all public endpoints, SEO guide pages with sitemap and robots.txt (done)
 - **v1.17** — admin overview panel at `/admin` for admin-token sessions:
   usage totals, top hosts/pages, active days and recent scan leads (done)
+- **v1.18** — trusted-proxy per-IP limits, lead notification emails, admin
+  users/projects and lead CSV export, CLI/MCP site crawl, `meta-refresh` and
+  `aria-hidden-focus` rules, immediate regression alert emails (done)
 
 ## 11. Non-goals
 

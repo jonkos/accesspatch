@@ -9,6 +9,7 @@ import { skipLinkFixer } from './skip-link.js';
 import { positiveTabindexFixer } from './positive-tabindex.js';
 import { metaViewportFixer } from './meta-viewport.js';
 import { inputImageAltFixer } from './input-image-alt.js';
+import { ariaHiddenFocusFixer } from './aria-hidden-focus.js';
 
 export { fixImageAlt } from './image-alt.js';
 export { fixHtmlLang } from './html-lang.js';
@@ -20,6 +21,7 @@ export { fixSkipLink } from './skip-link.js';
 export { fixPositiveTabindex } from './positive-tabindex.js';
 export { fixMetaViewport } from './meta-viewport.js';
 export { fixInputImageAlt } from './input-image-alt.js';
+export { fixAriaHiddenFocus } from './aria-hidden-focus.js';
 
 export const fixers: Fixer[] = [
   imageAltFixer,
@@ -32,6 +34,7 @@ export const fixers: Fixer[] = [
   positiveTabindexFixer,
   metaViewportFixer,
   inputImageAltFixer,
+  ariaHiddenFocusFixer,
 ];
 
 export interface FixerInfo {

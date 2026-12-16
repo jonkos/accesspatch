@@ -4,6 +4,7 @@ import type { Issue } from './types.js';
 
 export * from './types.js';
 export { rules } from './rules/index.js';
+export { extractLinks } from './links.js';
 export {
   fixHtml,
   fixImageAlt,
@@ -16,6 +17,7 @@ export {
   fixPositiveTabindex,
   fixMetaViewport,
   fixInputImageAlt,
+  fixAriaHiddenFocus,
   fixers,
   fixerCatalog,
 } from './fix/index.js';

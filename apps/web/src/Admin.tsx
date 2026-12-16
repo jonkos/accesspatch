@@ -1,11 +1,15 @@
-import type { AdminAnalytics } from './types';
+import type { AdminAnalytics, AdminUser, Project } from './types';
 
 interface AdminPanelProps {
   analytics: AdminAnalytics | null;
+  users: AdminUser[];
+  projects: Project[];
   days: number;
   loading: boolean;
   onDaysChange: (days: number) => void;
   onBack: () => void;
+  onOpenProject: (project: Project) => void;
+  onDownloadLeads: () => void;
 }
 
 const RANGES = [7, 30, 90] as const;
@@ -24,10 +28,14 @@ function formatDay(value: string): string {
 
 export default function AdminPanel({
   analytics,
+  users,
+  projects,
   days,
   loading,
   onDaysChange,
   onBack,
+  onOpenProject,
+  onDownloadLeads,
 }: AdminPanelProps) {
   const activeDays = (analytics?.byDay ?? [])
     .filter((item) => item.scans > 0 || item.pageviews > 0)
@@ -42,9 +50,14 @@ export default function AdminPanel({
             <p className="kicker">Admin</p>
             <h1>Admin overview</h1>
           </div>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
-            Back to projects
-          </button>
+          <div className="row">
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onDownloadLeads}>
+              Download leads CSV
+            </button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>
+              Back to projects
+            </button>
+          </div>
         </div>
         <p className="lead">
           First-party usage from the public scan, shared results and site pageviews. Only
@@ -98,6 +111,77 @@ export default function AdminPanel({
               </div>
             </div>
           </section>
+
+          <div className="admin-grid">
+            <section className="panel">
+              <h2>Projects</h2>
+              <p className="muted small">
+                Open a project to manage its members, invites and targets.
+              </p>
+              {projects.length === 0 ? (
+                <div className="empty-state compact">
+                  <p>No projects yet.</p>
+                </div>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Plan</th>
+                      <th>Created</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {projects.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.name}</td>
+                        <td>{item.plan}</td>
+                        <td>{formatDate(item.createdAt)}</td>
+                        <td className="right">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => onOpenProject(item)}
+                          >
+                            Open
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+
+            <section className="panel">
+              <h2>Users</h2>
+              {users.length === 0 ? (
+                <div className="empty-state compact">
+                  <p>No registered users yet.</p>
+                </div>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Email</th>
+                      <th>Name</th>
+                      <th>Joined</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users.map((item) => (
+                      <tr key={item.id}>
+                        <td>{item.email}</td>
+                        <td>{item.name ?? '—'}</td>
+                        <td>{formatDate(item.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+          </div>
 
           <div className="admin-grid">
             <section className="panel">

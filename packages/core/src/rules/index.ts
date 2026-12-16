@@ -13,6 +13,8 @@ import { emptyHeading } from './empty-heading.js';
 import { headingOrder } from './heading-order.js';
 import { metaViewport } from './meta-viewport.js';
 import { inputImageAlt } from './input-image-alt.js';
+import { metaRefresh } from './meta-refresh.js';
+import { ariaHiddenFocus } from './aria-hidden-focus.js';
 
 export const rules: Rule[] = [
   htmlHasLang,
@@ -29,4 +31,6 @@ export const rules: Rule[] = [
   headingOrder,
   metaViewport,
   inputImageAlt,
+  metaRefresh,
+  ariaHiddenFocus,
 ];

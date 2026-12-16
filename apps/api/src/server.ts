@@ -11,6 +11,15 @@ import { createMailerFromEnv } from './mailer.js';
 import { DigestScheduler } from './digest.js';
 import { Scheduler } from './scheduler.js';
 
+function parseTrustProxy(value: string | undefined): boolean | string | string[] | undefined {
+  const raw = value?.trim();
+  if (!raw) return undefined;
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  const parts = raw.split(',').map((part) => part.trim()).filter(Boolean);
+  return parts.length > 1 ? parts : parts[0];
+}
+
 async function main(): Promise<void> {
   const port = Number(process.env.PORT ?? 3000);
   const host = process.env.HOST ?? '0.0.0.0';
@@ -94,12 +103,17 @@ async function main(): Promise<void> {
 
   const mailer = createMailerFromEnv();
   const publicUrl = process.env.PUBLIC_URL;
+  const leadNotificationEmails = (process.env.LEAD_NOTIFICATION_EMAIL ?? '')
+    .split(',')
+    .map((email) => email.trim())
+    .filter(Boolean);
   const app = await buildApp({
     repo,
     token: process.env.ACCESS_PATCH_TOKEN,
     render,
     webDir: process.env.WEB_DIR ?? defaultWebDir,
     logger: true,
+    trustProxy: parseTrustProxy(process.env.ACCESS_PATCH_TRUST_PROXY),
     githubToken: process.env.GITHUB_TOKEN,
     githubClient,
     githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
@@ -111,13 +125,14 @@ async function main(): Promise<void> {
     publicUrl,
     allowRegistration: process.env.ACCESS_PATCH_REGISTRATION !== '0',
     mailer,
+    leadNotificationEmails,
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;
   let digestTimer: NodeJS.Timeout | undefined;
   if (process.env.ACCESS_PATCH_SCHEDULER !== '0') {
     const intervalMs = Number(process.env.ACCESS_PATCH_SCHEDULER_INTERVAL_MS ?? 60000);
-    const scheduler = new Scheduler({ repo, render });
+    const scheduler = new Scheduler({ repo, render, mailer, publicUrl });
     schedulerTimer = scheduler.start(intervalMs);
     const digestScheduler = new DigestScheduler({ repo, mailer, publicUrl });
     digestTimer = digestScheduler.start(

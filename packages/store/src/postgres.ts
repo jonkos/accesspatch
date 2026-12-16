@@ -540,6 +540,11 @@ export class PostgresRepository implements Repository {
     return res.rows.map(mapReport);
   }
 
+  async listUsers(): Promise<User[]> {
+    const res = await this.pool.query('select * from users order by created_at desc');
+    return res.rows.map(mapUser);
+  }
+
   async createUser(input: {
     email: string;
     name?: string | null;

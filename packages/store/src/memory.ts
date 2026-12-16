@@ -375,6 +375,12 @@ export class InMemoryRepository implements Repository {
       .sort(byCreated);
   }
 
+  async listUsers(): Promise<User[]> {
+    return [...this.users.values()]
+      .map(toPublicUser)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
   async createUser(input: {
     email: string;
     name?: string | null;

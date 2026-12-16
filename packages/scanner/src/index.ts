@@ -59,6 +59,8 @@ function wcagFromTags(tags: string[]): string {
  * Renders a URL in headless Chromium and runs axe-core.
  * Returns issues with ruleId prefixed with "axe:".
  */
+export { crawlSite, type CrawlOptions, type CrawlPage, type CrawlResult } from './crawl.js';
+
 export async function scanUrl(url: string, options: ScanUrlOptions = {}): Promise<Issue[]> {
   let browser;
   try {

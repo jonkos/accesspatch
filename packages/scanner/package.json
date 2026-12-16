@@ -23,5 +23,21 @@
     "@types/node": "^22.10.0",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
-  }
+  },
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jonkos/accesspatch.git",
+    "directory": "packages/scanner"
+  },
+  "homepage": "https://github.com/jonkos/accesspatch"
 }

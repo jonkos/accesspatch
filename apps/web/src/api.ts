@@ -1,5 +1,6 @@
 import type {
   AdminAnalytics,
+  AdminUser,
   AuditEvent,
   FixRecord,
   IssueRecord,
@@ -126,6 +127,8 @@ export const api = {
     }),
   getAdminAnalytics: (days = 30) =>
     request<AdminAnalytics>(`/api/admin/analytics?days=${days}`),
+  listAdminUsers: () => request<AdminUser[]>('/api/admin/users'),
+  downloadAdminLeads: () => downloadFile('/api/admin/leads.csv'),
   listProjects: () => request<Project[]>('/api/projects'),
   createProject: (name: string) =>
     request<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ name }) }),

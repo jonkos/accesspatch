@@ -154,3 +154,10 @@ export interface AdminAnalytics {
   topPages: Array<{ path: string; count: number }>;
   recentLeads: Array<{ email: string | null; url: string; createdAt: string }>;
 }
+
+export interface AdminUser {
+  id: string;
+  email: string;
+  name: string | null;
+  createdAt: string;
+}

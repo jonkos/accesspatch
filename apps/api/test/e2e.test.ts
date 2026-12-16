@@ -65,6 +65,10 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       const totals = page.getByRole('region', { name: 'Usage totals' });
       await totals.getByText('Public scans', { exact: true }).waitFor();
       await totals.getByText('Pageviews', { exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Users', exact: true }).waitFor();
+      await page
+        .getByRole('button', { name: 'Download leads CSV', exact: true })
+        .waitFor();
       await page.getByRole('heading', { name: 'Recent leads', exact: true }).waitFor();
       await page.getByRole('button', { name: '7 days', exact: true }).click();
       await page.getByText(/Last 7 days/).waitFor();

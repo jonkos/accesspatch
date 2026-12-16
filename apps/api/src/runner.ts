@@ -1,6 +1,8 @@
 import { scanHtml } from '@accesspatch/core';
 import { scanUrl } from '@accesspatch/scanner';
 import type { Issue } from '@accesspatch/core';
+import type { Mailer } from './mailer.js';
+import { notifyRegression } from './alerts.js';
 import type {
   AuditActorType,
   Repository,
@@ -20,6 +22,8 @@ export interface RunScanOptions {
   target: Target;
   render?: boolean;
   actor?: ScanActor;
+  mailer?: Mailer;
+  publicUrl?: string;
 }
 
 export interface RunScanResult {
@@ -73,6 +77,16 @@ export async function runScan(options: RunScanOptions): Promise<RunScanResult> {
         regressed: counts.regressed,
       },
     });
+
+    if (options.mailer && counts.regressed > 0) {
+      await notifyRegression({
+        repo,
+        mailer: options.mailer,
+        target,
+        regressed: counts.regressed,
+        publicUrl: options.publicUrl,
+      }).catch(() => undefined);
+    }
 
     return { scan, counts, issues };
   } catch (err) {

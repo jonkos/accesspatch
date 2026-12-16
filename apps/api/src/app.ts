@@ -66,6 +66,7 @@ import {
 } from './auth.js';
 import {
   createConsoleMailer,
+  leadNotificationEmail,
   passwordResetEmail,
   projectInviteEmail,
   type Mailer,
@@ -78,6 +79,7 @@ export interface AppOptions {
   render?: boolean;
   webDir?: string | null;
   logger?: boolean;
+  trustProxy?: boolean | string | string[];
   githubToken?: string;
   githubClient?: GitHubClient;
   githubWebhookSecret?: string;
@@ -90,6 +92,7 @@ export interface AppOptions {
   allowRegistration?: boolean;
   authRateLimit?: { windowMs?: number; max?: number };
   mailer?: Mailer;
+  leadNotificationEmails?: string[];
   passwordResetTtlMs?: number;
   inviteTtlMs?: number;
   publicScan?: {
@@ -202,7 +205,10 @@ async function recordAppliedFixes(repo: Repository, targetId: string): Promise<n
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: options.logger ?? false });
+  const app = Fastify({
+    logger: options.logger ?? false,
+    trustProxy: options.trustProxy ?? false,
+  });
   const { repo } = options;
   const mailer = options.mailer ?? createConsoleMailer();
 
@@ -495,11 +501,43 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       }
       const parsed = publicLeadSchema.safeParse(request.body);
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
-      const saved = await repo.setPublicScanLead(
-        request.params.token,
-        parsed.data.email.trim().toLowerCase(),
-      );
+      const leadEmail = parsed.data.email.trim().toLowerCase();
+      const record = await repo.getPublicScanByShareToken(request.params.token);
+      if (!record) return reply.code(404).send({ error: 'Scan result not found' });
+      const saved = await repo.setPublicScanLead(request.params.token, leadEmail);
       if (!saved) return reply.code(404).send({ error: 'Scan result not found' });
+
+      const recipients = options.leadNotificationEmails ?? [];
+      if (recipients.length > 0) {
+        const base = (
+          options.publicUrl ?? `${request.protocol}://${request.host}`
+        ).replace(/\/+$/, '');
+        const result = record.result as {
+          totalIssues?: unknown;
+          fixableIssues?: unknown;
+          scannedAt?: unknown;
+        };
+        for (const to of recipients) {
+          try {
+            await mailer.send(
+              leadNotificationEmail({
+                to,
+                leadEmail,
+                url: record.url,
+                shareUrl: `${base}/scan/${record.shareToken}`,
+                dashboardUrl: `${base}/admin`,
+                totalIssues:
+                  typeof result.totalIssues === 'number' ? result.totalIssues : undefined,
+                fixableIssues:
+                  typeof result.fixableIssues === 'number' ? result.fixableIssues : undefined,
+                scannedAt: typeof result.scannedAt === 'string' ? result.scannedAt : undefined,
+              }),
+            );
+          } catch (err) {
+            request.log.error({ err }, 'Failed to send public scan lead notification');
+          }
+        }
+      }
       return { ok: true };
     },
   );
@@ -533,6 +571,55 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     const rawDays = Number(request.query.days ?? 30);
     const days = Number.isFinite(rawDays) ? Math.min(Math.max(Math.trunc(rawDays), 1), 365) : 30;
     return buildGrowthAnalytics(repo, days);
+  });
+
+  app.get('/api/admin/users', async (request, reply) => {
+    if (request.auth?.kind !== 'admin' && request.auth?.kind !== 'open') {
+      return reply.code(403).send({ error: 'Admin token required' });
+    }
+    return repo.listUsers();
+  });
+
+  function csvCell(value: unknown): string {
+    const text = value === null || value === undefined ? '' : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  }
+
+  app.get('/api/admin/leads.csv', async (request, reply) => {
+    if (request.auth?.kind !== 'admin' && request.auth?.kind !== 'open') {
+      return reply.code(403).send({ error: 'Admin token required' });
+    }
+    const scans = await repo.listPublicScans(new Date(0).toISOString());
+    const base = (
+      options.publicUrl ?? `${request.protocol}://${request.host}`
+    ).replace(/\/+$/, '');
+    const rows = scans.filter((scan) => Boolean(scan.leadEmail));
+    const header = [
+      'created_at',
+      'lead_email',
+      'url',
+      'hostname',
+      'total_issues',
+      'fixable_issues',
+      'share_url',
+    ];
+    const lines = rows.map((scan) => {
+      const result = scan.result as { totalIssues?: unknown; fixableIssues?: unknown };
+      return [
+        scan.createdAt,
+        scan.leadEmail,
+        scan.url,
+        scan.hostname,
+        typeof result.totalIssues === 'number' ? result.totalIssues : '',
+        typeof result.fixableIssues === 'number' ? result.fixableIssues : '',
+        `${base}/scan/${scan.shareToken}`,
+      ]
+        .map(csvCell)
+        .join(',');
+    });
+    reply.header('content-type', 'text/csv; charset=utf-8');
+    reply.header('content-disposition', 'attachment; filename="accesspatch-leads.csv"');
+    return reply.send([header.join(','), ...lines].join('\n') + '\n');
   });
 
   // Auth
@@ -1197,6 +1284,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         target,
         render: options.render ?? false,
         actor: auditActor(request.auth),
+        mailer,
+        publicUrl: options.publicUrl,
       });
       return { scan: result.scan, counts: result.counts };
     } catch (err) {
@@ -1537,7 +1626,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           (!item.branch || item.branch === branch),
       );
       for (const item of targets) {
-        void runScan({ repo, target: item, render: options.render ?? false }).catch(() => {});
+        void runScan({
+          repo,
+          target: item,
+          render: options.render ?? false,
+          mailer,
+          publicUrl: options.publicUrl,
+        }).catch(() => {});
       }
       return { ok: true, matched: targets.length };
     }

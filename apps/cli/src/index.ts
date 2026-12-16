@@ -30,6 +30,30 @@ function printIssues(issues: Issue[]): void {
   }
 }
 
+async function cmdCrawl(url: string, flags: string[]): Promise<void> {
+  const json = flags.includes('--json');
+  const maxPagesRaw = optionValue(flags, '--max-pages');
+  const maxPages = maxPagesRaw ? Number(maxPagesRaw) : undefined;
+  if (maxPages !== undefined && (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 50)) {
+    throw new Error('--max-pages must be an integer between 1 and 50');
+  }
+  const { crawlSite } = await import('@accesspatch/scanner');
+  const result = await crawlSite(url, { maxPages });
+
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(
+      `Crawled ${result.pages.length} page(s), found ${result.totalIssues} issue(s)${result.truncated ? ' (more pages available)' : ''}.`,
+    );
+    for (const page of result.pages) {
+      console.log(`\n${page.url}`);
+      printIssues(page.issues);
+    }
+  }
+  process.exitCode = result.totalIssues > 0 ? 1 : 0;
+}
+
 async function cmdScan(target: string, flags: string[]): Promise<void> {
   const json = flags.includes('--json');
   const render = flags.includes('--render');
@@ -107,11 +131,12 @@ async function cmdFix(target: string, flags: string[]): Promise<void> {
 async function main(): Promise<void> {
   const [command, target, ...flags] = process.argv.slice(2);
 
-  if (!command || !target || (command !== 'scan' && command !== 'fix')) {
+  if (!command || !target || (command !== 'scan' && command !== 'fix' && command !== 'crawl')) {
     console.error(
       [
         'Usage:',
         '  accesspatch scan <url|file> [--render] [--json]',
+        '  accesspatch crawl <url> [--max-pages N] [--json]',
         '  accesspatch fix <file|dir> [--write] [--lang <code>] [--title <text>] [--iframe-title <text>]',
       ].join('\n'),
     );
@@ -120,6 +145,8 @@ async function main(): Promise<void> {
 
   if (command === 'scan') {
     await cmdScan(target, flags);
+  } else if (command === 'crawl') {
+    await cmdCrawl(target, flags);
   } else {
     await cmdFix(target, flags);
   }

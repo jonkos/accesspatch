@@ -3,7 +3,9 @@ import {
   createConsoleMailer,
   createResendMailer,
   digestEmail,
+  leadNotificationEmail,
   passwordResetEmail,
+  regressionAlertEmail,
   projectInviteEmail,
 } from '../src/mailer.js';
 
@@ -114,6 +116,41 @@ describe('Mailer', () => {
     expect(message.text).toContain('2 new, 1 fixed, 1 regressed, 3 open');
     expect(message.text).toContain('Storefront (https://shop.example.com)');
     expect(message.html).toContain('Storefront');
+  });
+
+  it('builds a public scan lead notification for the admin', () => {
+    const message = leadNotificationEmail({
+      to: 'owner@example.com',
+      leadEmail: 'lead@example.com',
+      url: 'https://shop.example.com/',
+      shareUrl: 'https://app.example.com/scan/abc',
+      dashboardUrl: 'https://app.example.com/admin',
+      totalIssues: 4,
+      fixableIssues: 2,
+      scannedAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(message.to).toBe('owner@example.com');
+    expect(message.subject).toContain('lead@example.com');
+    expect(message.text).toContain('Lead email: lead@example.com');
+    expect(message.text).toContain('https://shop.example.com/');
+    expect(message.text).toContain('4 (2 fixable)');
+    expect(message.html).toContain('https://app.example.com/scan/abc');
+  });
+
+  it('builds a regression alert email for project members', () => {
+    const message = regressionAlertEmail({
+      to: 'owner@example.com',
+      projectName: 'Acme',
+      targetName: 'Main site',
+      targetUrl: 'https://example.com',
+      regressed: 2,
+      dashboardUrl: 'https://app.example.com/',
+    });
+    expect(message.to).toBe('owner@example.com');
+    expect(message.subject).toContain('Main site');
+    expect(message.text).toContain('2 regressed issue(s)');
+    expect(message.text).toContain('https://example.com');
+    expect(message.html).toContain('https://app.example.com/');
   });
 
   it('logs messages with the console mailer', async () => {
