@@ -161,6 +161,9 @@ Later add-ons: human audit / VPAT pack.
   dashboard polish, Postgres tests in CI (done)
 - **v1.3** — more rules/fixers (positive tabindex, empty headings, heading
   order), PDF report export, API reference and dashboard e2e smoke test (done)
+- **v1.4** — user accounts and sessions, per-project membership with
+  owner/editor/viewer roles, guarded API routes, login/register UI, logo and
+  favicon (done)
 
 ## 11. Non-goals
 

@@ -35,9 +35,15 @@ accesspatch.example.com {
 
 ## Environment variables
 
-Core: `ACCESS_PATCH_TOKEN` (required for `/api/*` except health and webhooks),
+Core: `ACCESS_PATCH_TOKEN` (admin token, required for `/api/*` except health,
+auth and webhooks), `ACCESS_PATCH_REGISTRATION=0` (disable user signups),
 `PUBLIC_URL`, `WEB_PORT`, `ACCESS_PATCH_RENDER=1` (Playwright + axe-core scans;
 Chromium is included in the API image), `ACCESS_PATCH_SCHEDULER_INTERVAL_MS`.
+
+Users sign up in the dashboard or through `POST /api/auth/register` and receive
+a 30-day session token. Users only see projects they are members of; roles are
+`owner`, `editor` and `viewer`. Keep `ACCESS_PATCH_TOKEN` secret — it is an
+admin credential that bypasses project membership.
 
 Integrations (all optional):
 

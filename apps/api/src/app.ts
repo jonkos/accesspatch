@@ -1,4 +1,8 @@
-import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
+import Fastify, {
+  type FastifyInstance,
+  type FastifyReply,
+  type FastifyRequest,
+} from 'fastify';
 import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
@@ -30,6 +34,14 @@ import {
 } from '@accesspatch/billing';
 import { runScan } from './runner.js';
 import { renderReportPdf } from './pdf.js';
+import {
+  hashPassword,
+  hashToken,
+  newSessionToken,
+  sessionExpiry,
+  verifyPassword,
+  type AuthContext,
+} from './auth.js';
 
 export interface AppOptions {
   repo: Repository;
@@ -44,6 +56,7 @@ export interface AppOptions {
   shopifyClient?: ShopifyClient;
   billingClient?: BillingClient;
   publicUrl?: string;
+  allowRegistration?: boolean;
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -76,6 +89,24 @@ const fixPatchSchema = z.object({
 
 const issueStatusSchema = z.enum(['open', 'fixed', 'regressed']);
 
+const registerSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(8),
+  name: z.string().min(1).optional(),
+});
+
+const loginSchema = z.object({
+  email: z.string().email(),
+  password: z.string().min(1),
+});
+
+const memberRoleSchema = z.enum(['owner', 'editor', 'viewer']);
+const memberAddSchema = z.object({
+  email: z.string().email(),
+  role: memberRoleSchema.default('viewer'),
+});
+const memberPatchSchema = z.object({ role: memberRoleSchema });
+
 function badRequest(reply: FastifyReply, details: unknown) {
   return reply.code(400).send({ error: 'Invalid request', details });
 }
@@ -101,6 +132,50 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   const app = Fastify({ logger: options.logger ?? false });
   const { repo } = options;
 
+  type AccessLevel = 'read' | 'write' | 'admin';
+  const ACCESS_RANK: Record<'none' | AccessLevel, number> = {
+    none: 0,
+    read: 1,
+    write: 2,
+    admin: 3,
+  };
+
+  async function projectRole(
+    auth: AuthContext | undefined,
+    projectId: string,
+  ): Promise<'none' | AccessLevel> {
+    if (!auth || auth.kind === 'open' || auth.kind === 'admin') return 'admin';
+    if (auth.kind !== 'user') return 'none';
+    const member = await repo.getProjectMember(projectId, auth.userId);
+    if (!member) return 'none';
+    if (member.role === 'owner') return 'admin';
+    if (member.role === 'editor') return 'write';
+    return 'read';
+  }
+
+  async function checkAccess(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    projectId: string,
+    needed: AccessLevel,
+  ): Promise<boolean> {
+    const role = await projectRole(request.auth, projectId);
+    if (ACCESS_RANK[role] >= ACCESS_RANK[needed]) return false;
+    reply.code(403).send({ error: 'Forbidden' });
+    return true;
+  }
+
+  async function userTargetIds(auth: AuthContext | undefined): Promise<string[] | null> {
+    if (!auth || auth.kind !== 'user') return null;
+    const projects = await repo.listProjectsForUser(auth.userId);
+    const ids: string[] = [];
+    for (const project of projects) {
+      const targets = await repo.listTargets(project.id);
+      for (const target of targets) ids.push(target.id);
+    }
+    return ids;
+  }
+
   // Keep the raw body so GitHub webhook signatures can be verified.
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
     const raw = typeof body === 'string' ? body : body.toString('utf8');
@@ -120,37 +195,152 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   const token = options.token;
   app.addHook('preHandler', async (request, reply) => {
-    if (!token) return;
-    if (!request.url.startsWith('/api/')) return;
-    if (request.url.startsWith('/api/health')) return;
-    if (request.url.startsWith('/api/github/webhook')) return;
-    if (request.url.startsWith('/api/stripe/webhook')) return;
+    const url = request.url;
+    if (!url.startsWith('/api/')) {
+      request.auth = { kind: 'anonymous' };
+      return;
+    }
 
-    const auth = request.headers.authorization;
-    const bearer = auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : undefined;
+    const authHeader = request.headers.authorization;
+    const bearer = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length)
+      : undefined;
     const apiKey =
       typeof request.headers['x-api-key'] === 'string' ? request.headers['x-api-key'] : undefined;
+    const provided = bearer ?? apiKey;
 
-    if (bearer !== token && apiKey !== token) {
-      return reply.code(401).send({ error: 'Unauthorized' });
+    if (token && provided === token) {
+      request.auth = { kind: 'admin' };
+      return;
     }
+
+    if (provided) {
+      const session = await repo.getSessionByTokenHash(
+        hashToken(provided),
+        new Date().toISOString(),
+      );
+      if (session) {
+        request.auth = {
+          kind: 'user',
+          userId: session.user.id,
+          email: session.user.email,
+          name: session.user.name,
+        };
+        return;
+      }
+    }
+
+    const isPublicApi =
+      url.startsWith('/api/health') ||
+      url.startsWith('/api/github/webhook') ||
+      url.startsWith('/api/stripe/webhook') ||
+      url.startsWith('/api/auth/register') ||
+      url.startsWith('/api/auth/login');
+
+    if (isPublicApi) {
+      request.auth = { kind: 'anonymous' };
+      return;
+    }
+
+    if (!token) {
+      request.auth = { kind: 'open' };
+      return;
+    }
+
+    return reply.code(401).send({ error: 'Unauthorized' });
   });
 
   app.get('/api/health', async () => ({ ok: true }));
 
+  // Auth
+  app.post<{ Body: unknown }>('/api/auth/register', async (request, reply) => {
+    if (options.allowRegistration === false) {
+      return reply.code(403).send({ error: 'Registration is disabled' });
+    }
+    const parsed = registerSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    const email = parsed.data.email.trim().toLowerCase();
+    const existing = await repo.getUserByEmail(email);
+    if (existing) return reply.code(409).send({ error: 'Email is already registered' });
+
+    const user = await repo.createUser({
+      email,
+      name: parsed.data.name ?? null,
+      passwordHash: hashPassword(parsed.data.password),
+    });
+    const tokenValue = newSessionToken();
+    await repo.createSession({
+      userId: user.id,
+      tokenHash: hashToken(tokenValue),
+      expiresAt: sessionExpiry(),
+    });
+    return reply.code(201).send({ user, token: tokenValue });
+  });
+
+  app.post<{ Body: unknown }>('/api/auth/login', async (request, reply) => {
+    const parsed = loginSchema.safeParse(request.body);
+    if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+    const email = parsed.data.email.trim().toLowerCase();
+    const record = await repo.getUserByEmail(email);
+    if (!record || !verifyPassword(parsed.data.password, record.passwordHash)) {
+      return reply.code(401).send({ error: 'Invalid email or password' });
+    }
+    const user = {
+      id: record.id,
+      email: record.email,
+      name: record.name,
+      createdAt: record.createdAt,
+    };
+    const tokenValue = newSessionToken();
+    await repo.createSession({
+      userId: user.id,
+      tokenHash: hashToken(tokenValue),
+      expiresAt: sessionExpiry(),
+    });
+    return { user, token: tokenValue };
+  });
+
+  app.post('/api/auth/logout', async (request) => {
+    const authHeader = request.headers.authorization;
+    const bearer = authHeader?.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length)
+      : undefined;
+    const apiKey =
+      typeof request.headers['x-api-key'] === 'string' ? request.headers['x-api-key'] : undefined;
+    const provided = bearer ?? apiKey;
+    if (provided) await repo.deleteSession(hashToken(provided));
+    return { ok: true };
+  });
+
+  app.get('/api/auth/me', async (request) => {
+    const auth = request.auth;
+    if (!auth || auth.kind === 'open' || auth.kind === 'anonymous') return { kind: 'open' };
+    if (auth.kind === 'admin') return { kind: 'admin' };
+    return { kind: 'user', user: { id: auth.userId, email: auth.email, name: auth.name } };
+  });
+
   // Projects
-  app.get('/api/projects', async () => repo.listProjects());
+  app.get('/api/projects', async (request) => {
+    const auth = request.auth;
+    if (auth?.kind === 'user') return repo.listProjectsForUser(auth.userId);
+    return repo.listProjects();
+  });
 
   app.post<{ Body: unknown }>('/api/projects', async (request, reply) => {
     const parsed = projectSchema.safeParse(request.body);
     if (!parsed.success) return badRequest(reply, parsed.error.flatten());
     const project = await repo.createProject(parsed.data.name);
+    if (request.auth?.kind === 'user') {
+      await repo.addProjectMember(project.id, request.auth.userId, 'owner');
+    }
     return reply.code(201).send(project);
   });
 
   app.get<{ Params: { id: string } }>('/api/projects/:id', async (request, reply) => {
     const project = await repo.getProject(request.params.id);
     if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const denied = await checkAccess(request, reply, project.id, 'read');
+    if (denied) return;
     return project;
   });
 
@@ -159,20 +349,102 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const parsed = projectPatchSchema.safeParse(request.body);
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
-      const project = await repo.updateProject(request.params.id, parsed.data);
-      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const existing = await repo.getProject(request.params.id);
+      if (!existing) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, existing.id, 'admin');
+      if (denied) return;
+      const project = await repo.updateProject(existing.id, parsed.data);
       return project;
     },
   );
 
   app.delete<{ Params: { id: string } }>('/api/projects/:id', async (request, reply) => {
-    const removed = await repo.deleteProject(request.params.id);
-    if (!removed) return reply.code(404).send({ error: 'Project not found' });
+    const existing = await repo.getProject(request.params.id);
+    if (!existing) return reply.code(404).send({ error: 'Project not found' });
+    const denied = await checkAccess(request, reply, existing.id, 'admin');
+    if (denied) return;
+    await repo.deleteProject(existing.id);
     return reply.code(204).send();
   });
 
-  app.get<{ Params: { id: string } }>('/api/projects/:id/targets', async (request) => {
-    return repo.listTargets(request.params.id);
+  // Project members
+  app.get<{ Params: { id: string } }>('/api/projects/:id/members', async (request, reply) => {
+    const project = await repo.getProject(request.params.id);
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const denied = await checkAccess(request, reply, project.id, 'read');
+    if (denied) return;
+    return repo.listProjectMembers(project.id);
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/api/projects/:id/members',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'admin');
+      if (denied) return;
+      const parsed = memberAddSchema.safeParse(request.body);
+      if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+      const email = parsed.data.email.trim().toLowerCase();
+      const user = await repo.getUserByEmail(email);
+      if (!user) return reply.code(404).send({ error: 'No user with that email' });
+      const member = await repo.addProjectMember(project.id, user.id, parsed.data.role);
+      return reply.code(201).send(member);
+    },
+  );
+
+  app.patch<{ Params: { id: string; userId: string }; Body: unknown }>(
+    '/api/projects/:id/members/:userId',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'admin');
+      if (denied) return;
+      const parsed = memberPatchSchema.safeParse(request.body);
+      if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+      const targetMember = await repo.getProjectMember(project.id, request.params.userId);
+      if (!targetMember) return reply.code(404).send({ error: 'Member not found' });
+      if (targetMember.role === 'owner' && parsed.data.role !== 'owner') {
+        const members = await repo.listProjectMembers(project.id);
+        if (members.filter((member) => member.role === 'owner').length <= 1) {
+          return reply.code(400).send({ error: 'A project must keep at least one owner' });
+        }
+      }
+      const member = await repo.updateProjectMember(
+        project.id,
+        request.params.userId,
+        parsed.data.role,
+      );
+      return member;
+    },
+  );
+
+  app.delete<{ Params: { id: string; userId: string } }>(
+    '/api/projects/:id/members/:userId',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'admin');
+      if (denied) return;
+      const targetMember = await repo.getProjectMember(project.id, request.params.userId);
+      if (!targetMember) return reply.code(404).send({ error: 'Member not found' });
+      if (targetMember.role === 'owner') {
+        const members = await repo.listProjectMembers(project.id);
+        if (members.filter((member) => member.role === 'owner').length <= 1) {
+          return reply.code(400).send({ error: 'A project must keep at least one owner' });
+        }
+      }
+      await repo.removeProjectMember(project.id, request.params.userId);
+      return reply.code(204).send();
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/api/projects/:id/targets', async (request, reply) => {
+    const project = await repo.getProject(request.params.id);
+    if (!project) return reply.code(404).send({ error: 'Project not found' });
+    const denied = await checkAccess(request, reply, project.id, 'read');
+    if (denied) return;
+    return repo.listTargets(project.id);
   });
 
   app.post<{ Params: { id: string }; Body: unknown }>(
@@ -182,6 +454,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
       const project = await repo.getProject(request.params.id);
       if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'write');
+      if (denied) return;
 
       const existingTargets = await repo.listTargets(project.id);
       const limit = targetLimit(project.plan);
@@ -217,6 +491,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.get<{ Params: { id: string } }>('/api/targets/:id', async (request, reply) => {
     const target = await repo.getTarget(request.params.id);
     if (!target) return reply.code(404).send({ error: 'Target not found' });
+    const denied = await checkAccess(request, reply, target.projectId, 'read');
+    if (denied) return;
     return target;
   });
 
@@ -227,6 +503,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
       const existing = await repo.getTarget(request.params.id);
       if (!existing) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, existing.projectId, 'write');
+      if (denied) return;
 
       if (parsed.data.schedule) {
         const project = await repo.getProject(existing.projectId);
@@ -244,14 +522,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   );
 
   app.delete<{ Params: { id: string } }>('/api/targets/:id', async (request, reply) => {
-    const removed = await repo.deleteTarget(request.params.id);
-    if (!removed) return reply.code(404).send({ error: 'Target not found' });
+    const existing = await repo.getTarget(request.params.id);
+    if (!existing) return reply.code(404).send({ error: 'Target not found' });
+    const denied = await checkAccess(request, reply, existing.projectId, 'write');
+    if (denied) return;
+    await repo.deleteTarget(existing.id);
     return reply.code(204).send();
   });
 
   app.post<{ Params: { id: string } }>('/api/targets/:id/scan', async (request, reply) => {
     const target = await repo.getTarget(request.params.id);
     if (!target) return reply.code(404).send({ error: 'Target not found' });
+    const denied = await checkAccess(request, reply, target.projectId, 'write');
+    if (denied) return;
 
     const project = await repo.getProject(target.projectId);
     const plan = project?.plan ?? 'free';
@@ -282,9 +565,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   app.get<{ Params: { id: string }; Querystring: { limit?: string } }>(
     '/api/targets/:id/scans',
-    async (request) => {
+    async (request, reply) => {
+      const target = await repo.getTarget(request.params.id);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'read');
+      if (denied) return;
       const limit = Number(request.query.limit ?? 20);
-      return repo.listScans(request.params.id, Number.isFinite(limit) ? limit : 20);
+      return repo.listScans(target.id, Number.isFinite(limit) ? limit : 20);
     },
   );
 
@@ -293,6 +580,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const target = await repo.getTarget(request.params.id);
       if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'read');
+      if (denied) return;
 
       let status: IssueStatus | undefined;
       if (request.query.status !== undefined) {
@@ -304,8 +593,12 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     },
   );
 
-  app.get<{ Params: { id: string } }>('/api/targets/:id/fixes', async (request) => {
-    return repo.listFixes(request.params.id);
+  app.get<{ Params: { id: string } }>('/api/targets/:id/fixes', async (request, reply) => {
+    const target = await repo.getTarget(request.params.id);
+    if (!target) return reply.code(404).send({ error: 'Target not found' });
+    const denied = await checkAccess(request, reply, target.projectId, 'read');
+    if (denied) return;
+    return repo.listFixes(target.id);
   });
 
   app.post<{ Params: { id: string }; Body: unknown }>(
@@ -316,6 +609,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
       const target = await repo.getTarget(request.params.id);
       if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'write');
+      if (denied) return;
       const project = await repo.getProject(target.projectId);
       const issues = await repo.listIssues(target.id);
       const standard = parsed.data.standard ?? 'WCAG 2.2 AA';
@@ -345,6 +640,10 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.get<{ Params: { id: string } }>('/api/scans/:id', async (request, reply) => {
     const scan = await repo.getScan(request.params.id);
     if (!scan) return reply.code(404).send({ error: 'Scan not found' });
+    const target = await repo.getTarget(scan.targetId);
+    if (!target) return reply.code(404).send({ error: 'Target not found' });
+    const denied = await checkAccess(request, reply, target.projectId, 'read');
+    if (denied) return;
     return scan;
   });
 
@@ -352,19 +651,37 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.get<{ Params: { id: string } }>('/api/issues/:id', async (request, reply) => {
     const issue = await repo.getIssue(request.params.id);
     if (!issue) return reply.code(404).send({ error: 'Issue not found' });
+    const target = await repo.getTarget(issue.targetId);
+    if (!target) return reply.code(404).send({ error: 'Target not found' });
+    const denied = await checkAccess(request, reply, target.projectId, 'read');
+    if (denied) return;
     return issue;
   });
 
   app.post<{ Params: { id: string } }>('/api/issues/:id/fix', async (request, reply) => {
     const issue = await repo.getIssue(request.params.id);
     if (!issue) return reply.code(404).send({ error: 'Issue not found' });
+    const target = await repo.getTarget(issue.targetId);
+    if (!target) return reply.code(404).send({ error: 'Target not found' });
+    const denied = await checkAccess(request, reply, target.projectId, 'write');
+    if (denied) return;
     const fix = await repo.createFix({ issueId: issue.id, ruleId: issue.ruleId });
     return reply.code(201).send(fix);
   });
 
   // Fixes
-  app.get<{ Querystring: { targetId?: string } }>('/api/fixes', async (request) => {
-    return repo.listFixes(request.query.targetId);
+  app.get<{ Querystring: { targetId?: string } }>('/api/fixes', async (request, reply) => {
+    if (request.query.targetId) {
+      const target = await repo.getTarget(request.query.targetId);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'read');
+      if (denied) return;
+      return repo.listFixes(target.id);
+    }
+    const ids = await userTargetIds(request.auth);
+    if (!ids) return repo.listFixes();
+    const lists = await Promise.all(ids.map((id) => repo.listFixes(id)));
+    return lists.flat();
   });
 
   app.patch<{ Params: { id: string }; Body: unknown }>(
@@ -372,32 +689,54 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const parsed = fixPatchSchema.safeParse(request.body);
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
-      const fix = await repo.updateFix(request.params.id, parsed.data);
-      if (!fix) return reply.code(404).send({ error: 'Fix not found' });
+      const existing = await repo.getFix(request.params.id);
+      if (!existing) return reply.code(404).send({ error: 'Fix not found' });
+      const issue = await repo.getIssue(existing.issueId);
+      const target = issue ? await repo.getTarget(issue.targetId) : null;
+      if (!target) return reply.code(404).send({ error: 'Fix target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'write');
+      if (denied) return;
+      const fix = await repo.updateFix(existing.id, parsed.data);
       return fix;
     },
   );
 
   // Reports
-  app.get<{ Querystring: { targetId?: string } }>('/api/reports', async (request) => {
-    return repo.listReports(request.query.targetId);
+  app.get<{ Querystring: { targetId?: string } }>('/api/reports', async (request, reply) => {
+    if (request.query.targetId) {
+      const target = await repo.getTarget(request.query.targetId);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'read');
+      if (denied) return;
+      return repo.listReports(target.id);
+    }
+    const ids = await userTargetIds(request.auth);
+    if (!ids) return repo.listReports();
+    const lists = await Promise.all(ids.map((id) => repo.listReports(id)));
+    return lists.flat();
   });
 
   app.get<{ Params: { id: string } }>('/api/reports/:id', async (request, reply) => {
     const report = await repo.getReport(request.params.id);
     if (!report) return reply.code(404).send({ error: 'Report not found' });
+    const denied = await checkAccess(request, reply, report.projectId, 'read');
+    if (denied) return;
     return report;
   });
 
   app.get<{ Params: { id: string } }>('/api/reports/:id/view', async (request, reply) => {
     const report = await repo.getReport(request.params.id);
     if (!report) return reply.code(404).send({ error: 'Report not found' });
+    const denied = await checkAccess(request, reply, report.projectId, 'read');
+    if (denied) return;
     return reply.type('text/html').send(report.html);
   });
 
   app.get<{ Params: { id: string } }>('/api/reports/:id/pdf', async (request, reply) => {
     const report = await repo.getReport(request.params.id);
     if (!report) return reply.code(404).send({ error: 'Report not found' });
+    const denied = await checkAccess(request, reply, report.projectId, 'read');
+    if (denied) return;
     try {
       const pdf = await renderReportPdf(report.html);
       return reply
@@ -446,6 +785,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const target = await repo.getTarget(request.params.id);
       if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'write');
+      if (denied) return;
       if (!target.repoOwner || !target.repoName) {
         return reply.code(400).send({ error: 'Target has no GitHub repository configured' });
       }
@@ -547,6 +888,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const target = await repo.getTarget(request.params.id);
       if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'write');
+      if (denied) return;
 
       const client = options.wordpressClient;
       if (!client) {
@@ -578,6 +921,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const target = await repo.getTarget(request.params.id);
       if (!target) return reply.code(404).send({ error: 'Target not found' });
+      const denied = await checkAccess(request, reply, target.projectId, 'write');
+      if (denied) return;
 
       const client = options.shopifyClient;
       if (!client) {
@@ -611,6 +956,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
       const project = await repo.getProject(request.params.id);
       if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'admin');
+      if (denied) return;
 
       const client = options.billingClient;
       if (!client) {
@@ -641,6 +988,8 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const project = await repo.getProject(request.params.id);
       if (!project) return reply.code(404).send({ error: 'Project not found' });
+      const denied = await checkAccess(request, reply, project.id, 'admin');
+      if (denied) return;
       if (!project.stripeCustomerId) {
         return reply
           .code(400)

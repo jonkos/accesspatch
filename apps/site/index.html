@@ -9,12 +9,14 @@
       content="Open-source accessibility remediation. AccessPatch finds WCAG 2.2 AA issues, opens pull requests that fix them in your source code, monitors for regressions and produces dated compliance evidence for EAA and ADA."
     />
     <link rel="stylesheet" href="./styles.css" />
+    <link rel="icon" type="image/png" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   </head>
   <body id="top">
     <header class="nav">
       <div class="container nav-inner">
         <a class="brand" href="#top">
-          <span class="brand-mark" aria-hidden="true">A</span>
+          <img class="brand-logo" src="./logo.svg" alt="" width="34" height="34" />
           AccessPatch
         </a>
         <nav aria-label="Primary">
@@ -152,6 +154,13 @@
               </p>
             </article>
             <article class="card">
+              <h3>Team accounts</h3>
+              <p>
+                Email and password accounts with sessions, plus per-project roles — owner,
+                editor, viewer — and membership management.
+              </p>
+            </article>
+            <article class="card">
               <h3>Open source</h3>
               <p>
                 The core rule engine and CLI are AGPL-3.0. Read the code, run it locally,
@@ -250,9 +259,9 @@
             The full application works today: rule engine, CLI, Playwright + axe-core scanner,
             source-code fixers, Fastify API, React dashboard, continuous monitoring, GitHub
             pull-request fixes (token or GitHub App), WordPress and Shopify integrations,
-            Stripe plans, usage limits and Billing Portal, dated compliance reports
-            (HTML and PDF) and white-label share links. Self-host everything with
-            Docker Compose.
+            Stripe plans, usage limits and Billing Portal, team accounts with project
+            roles, dated compliance reports (HTML and PDF) and white-label share links.
+            Self-host everything with Docker Compose.
           </p>
           <div class="cta">
             <a class="btn btn-primary" href="https://github.com/jonkos/accesspatch">

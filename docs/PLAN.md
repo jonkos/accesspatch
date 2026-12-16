@@ -59,3 +59,12 @@ hosted SaaS-ready).
 3. [x] API reference (docs/API.md)
 4. [x] Dashboard end-to-end smoke test
 5. [x] Docs/site update, final build/tests/CI
+
+## v1.4 — accounts and access control
+
+1. [x] Store: users, sessions, project_members migration + repos + tests
+2. [x] API auth: scrypt password hashing, sessions, register/login/logout/me
+3. [x] Access control on routes + project member endpoints + tests
+4. [x] Dashboard: login/register UI with session token
+5. [x] Branding: logo and favicon applied to site and dashboard
+6. [x] Docs/site update, final build/tests/CI

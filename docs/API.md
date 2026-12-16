@@ -5,21 +5,50 @@ proxies `/api` and `/share`).
 
 ## Authentication
 
-Send the configured `ACCESS_PATCH_TOKEN` as a Bearer token:
+Two kinds of Bearer credentials are accepted:
 
-```
-Authorization: Bearer <ACCESS_PATCH_TOKEN>
-```
+1. **Admin token** — the configured `ACCESS_PATCH_TOKEN`. It has full access to
+   every project (useful for self-host automation). `x-api-key: <token>` is
+   also accepted.
+2. **User session token** — returned by `POST /api/auth/register` or
+   `POST /api/auth/login`, valid for 30 days. Users only see projects where
+   they are members.
 
-`x-api-key: <ACCESS_PATCH_TOKEN>` is also accepted. If `ACCESS_PATCH_TOKEN` is
-unset the API runs in open mode (useful for local development).
+If `ACCESS_PATCH_TOKEN` is unset the API runs in open mode (useful for local
+development). Registration can be disabled with `ACCESS_PATCH_REGISTRATION=0`.
 
-Exempt from the bearer token:
+Exempt from credentials:
 
 - `GET /api/health`
+- `POST /api/auth/register`, `POST /api/auth/login`
 - `POST /api/github/webhook` (verified with `X-Hub-Signature-256`)
 - `POST /api/stripe/webhook` (verified with `stripe-signature`)
 - `GET /share/reports/:token` and `GET /share/reports/:token/pdf`
+
+### Auth endpoints
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| POST | `/api/auth/register` | `{ "email", "password" (8+), "name"? }` | 201 `{ user, token }`, 409 on duplicate |
+| POST | `/api/auth/login` | `{ "email", "password" }` | `{ user, token }`, 401 on bad credentials |
+| POST | `/api/auth/logout` | — | deletes the current session |
+| GET | `/api/auth/me` | — | `{ kind: "user" \| "admin" \| "open", user? }` |
+
+### Project roles
+
+Members are managed by project owners (and the admin token):
+
+| Method | Path | Body | Notes |
+|---|---|---|---|
+| GET | `/api/projects/:id/members` | — | any member |
+| POST | `/api/projects/:id/members` | `{ "email", "role": "owner" \| "editor" \| "viewer" }` | user must already be registered |
+| PATCH | `/api/projects/:id/members/:userId` | `{ "role" }` | cannot demote the last owner |
+| DELETE | `/api/projects/:id/members/:userId` | — | cannot remove the last owner |
+
+Role permissions: **owner** — project settings, branding, billing, members,
+delete project; **editor** — targets, scans, fixes, reports, integrations;
+**viewer** — read-only access to projects, targets, issues, fixes and reports.
+Creating a project makes the creator its owner.
 
 Errors are JSON: `{ "error": "message" }` with appropriate status codes
 (`400` validation, `401` unauthorized, `403` plan limit, `404` missing,

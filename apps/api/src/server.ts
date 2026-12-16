@@ -79,6 +79,7 @@ async function main(): Promise<void> {
     shopifyClient,
     billingClient,
     publicUrl: process.env.PUBLIC_URL,
+    allowRegistration: process.env.ACCESS_PATCH_REGISTRATION !== '0',
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;

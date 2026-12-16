@@ -53,6 +53,9 @@ AccessPatch does the fixing in your repository:
   served by the API from `apps/web/dist`
 - **Agency white-label**: per-project brand name and color on reports, plus
   public share links (`GET /share/reports/:token`)
+- **User accounts and access control**: email/password accounts with sessions,
+  per-project membership and `owner` / `editor` / `viewer` roles (the
+  `ACCESS_PATCH_TOKEN` remains an admin token for automation)
 - **GitHub pull-request fixes**: token or GitHub App authentication, push
   webhooks, and an **Open pull request** button in the dashboard
 - **WordPress integration** (`packages/wordpress`) and **Shopify integration**
@@ -101,7 +104,8 @@ DATABASE_URL=postgresql://127.0.0.1/accesspatch_dev \
 ```
 
 Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
-(required for `/api/*` except health and webhooks when set), `PUBLIC_URL`
+(admin token; required for `/api/*` except health, auth and webhooks when set),
+`ACCESS_PATCH_REGISTRATION=0` (disable user signups), `PUBLIC_URL`
 (used for Stripe checkout redirect URLs), `ACCESS_PATCH_RENDER=1` (use
 Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
 scheduler), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
@@ -188,6 +192,8 @@ docs/GITHUB_APP.md GitHub App setup
   dashboard polish, Postgres tests in CI (done)
 - **v1.3** — more rules/fixers, PDF report export, API reference, dashboard
   end-to-end smoke test (done)
+- **v1.4** — user accounts, per-project roles and access control, login/register
+  UI, logo and favicon (done)
 
 ## License
 

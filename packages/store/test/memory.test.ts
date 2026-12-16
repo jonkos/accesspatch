@@ -83,6 +83,38 @@ describe('InMemoryRepository', () => {
     expect(await repo.countScansForProjectSince(project.id, '2999-01-01T00:00:00.000Z')).toBe(0);
   });
 
+  it('manages users, sessions and project members', async () => {
+    const repo = new InMemoryRepository();
+    const user = await repo.createUser({
+      email: 'alice@example.com',
+      name: 'Alice',
+      passwordHash: 'hash',
+    });
+    expect(user.email).toBe('alice@example.com');
+    expect((await repo.getUserByEmail('alice@example.com'))?.passwordHash).toBe('hash');
+
+    const session = await repo.createSession({
+      userId: user.id,
+      tokenHash: 'th1',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(session.userId).toBe(user.id);
+    expect((await repo.getSessionByTokenHash('th1', '2026-01-01T00:00:00.000Z'))?.user.email).toBe(
+      'alice@example.com',
+    );
+    expect(await repo.getSessionByTokenHash('th1', '3000-01-01T00:00:00.000Z')).toBeNull();
+
+    const project = await repo.createProject('Team');
+    const member = await repo.addProjectMember(project.id, user.id, 'owner');
+    expect(member.role).toBe('owner');
+    expect((await repo.getProjectMember(project.id, user.id))?.email).toBe('alice@example.com');
+    expect((await repo.listProjectsForUser(user.id)).map((p) => p.id)).toEqual([project.id]);
+    expect((await repo.updateProjectMember(project.id, user.id, 'viewer'))?.role).toBe('viewer');
+    expect((await repo.listProjectMembers(project.id)).map((m) => m.role)).toEqual(['viewer']);
+    expect(await repo.removeProjectMember(project.id, user.id)).toBe(true);
+    expect(await repo.deleteSession('th1')).toBe(true);
+  });
+
   it('stores fixes and reports and cascades deletes', async () => {
     const repo = new InMemoryRepository();
     const project = await repo.createProject('Acme');

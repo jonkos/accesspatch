@@ -46,6 +46,17 @@ async function downloadPdf(path: string): Promise<Blob> {
 }
 
 export const api = {
+  register: (email: string, password: string, name?: string) =>
+    request<{ user: { id: string; email: string; name: string | null }; token: string }>(
+      '/api/auth/register',
+      { method: 'POST', body: JSON.stringify({ email, password, name: name || undefined }) },
+    ),
+  login: (email: string, password: string) =>
+    request<{ user: { id: string; email: string; name: string | null }; token: string }>(
+      '/api/auth/login',
+      { method: 'POST', body: JSON.stringify({ email, password }) },
+    ),
+  logout: () => request<{ ok: boolean }>('/api/auth/logout', { method: 'POST' }),
   listProjects: () => request<Project[]>('/api/projects'),
   createProject: (name: string) =>
     request<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ name }) }),

@@ -1,6 +1,7 @@
 import type { Issue, Severity } from '@accesspatch/core';
 
 export type Plan = 'free' | 'pro' | 'agency';
+export type ProjectRole = 'owner' | 'editor' | 'viewer';
 export type TargetSchedule = 'manual' | 'daily' | 'weekly';
 export type ScanStatus = 'queued' | 'running' | 'done' | 'failed';
 export type IssueStatus = 'open' | 'fixed' | 'regressed';
@@ -14,6 +15,33 @@ export interface Project {
   plan: Plan;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  createdAt: string;
+}
+
+export interface User {
+  id: string;
+  email: string;
+  name: string | null;
+  createdAt: string;
+}
+
+export interface UserRecord extends User {
+  passwordHash: string;
+}
+
+export interface SessionRecord {
+  id: string;
+  userId: string;
+  expiresAt: string;
+  createdAt: string;
+}
+
+export interface ProjectMember {
+  projectId: string;
+  userId: string;
+  role: ProjectRole;
+  email: string;
+  name: string | null;
   createdAt: string;
 }
 
@@ -148,6 +176,7 @@ export interface Repository {
     status?: FixStatus;
     prUrl?: string | null;
   }): Promise<FixRecord>;
+  getFix(id: string): Promise<FixRecord | null>;
   updateFix(
     id: string,
     patch: Partial<Pick<FixRecord, 'status' | 'prUrl'>>,
@@ -164,4 +193,31 @@ export interface Repository {
   getReport(id: string): Promise<ReportRecord | null>;
   getReportByShareToken(shareToken: string): Promise<ReportRecord | null>;
   listReports(targetId?: string): Promise<ReportRecord[]>;
+
+  // Users and sessions
+  createUser(input: { email: string; name?: string | null; passwordHash: string }): Promise<User>;
+  getUser(id: string): Promise<User | null>;
+  getUserByEmail(email: string): Promise<UserRecord | null>;
+  createSession(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<SessionRecord>;
+  getSessionByTokenHash(
+    tokenHash: string,
+    now: string,
+  ): Promise<{ session: SessionRecord; user: User } | null>;
+  deleteSession(tokenHash: string): Promise<boolean>;
+
+  // Project members
+  addProjectMember(projectId: string, userId: string, role: ProjectRole): Promise<ProjectMember>;
+  getProjectMember(projectId: string, userId: string): Promise<ProjectMember | null>;
+  updateProjectMember(
+    projectId: string,
+    userId: string,
+    role: ProjectRole,
+  ): Promise<ProjectMember | null>;
+  removeProjectMember(projectId: string, userId: string): Promise<boolean>;
+  listProjectMembers(projectId: string): Promise<ProjectMember[]>;
+  listProjectsForUser(userId: string): Promise<Project[]>;
 }

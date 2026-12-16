@@ -7,11 +7,16 @@ import type {
   IssueStatus,
   NewTarget,
   Project,
+  ProjectMember,
+  ProjectRole,
   ReportRecord,
   Repository,
   Scan,
   ScanMergeCounts,
+  SessionRecord,
   Target,
+  User,
+  UserRecord,
 } from './types.js';
 import { mergeIssues } from './merge.js';
 
@@ -100,6 +105,39 @@ function mapReport(row: Row): ReportRecord {
     standard: row.standard,
     html: row.html,
     shareToken: row.share_token ?? null,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapUser(row: Row): User {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name ?? null,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapUserRecord(row: Row): UserRecord {
+  return { ...mapUser(row), passwordHash: row.password_hash };
+}
+
+function mapSession(row: Row): SessionRecord {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    expiresAt: iso(row.expires_at),
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapMember(row: Row): ProjectMember {
+  return {
+    projectId: row.project_id,
+    userId: row.user_id,
+    role: row.role,
+    email: row.email,
+    name: row.name ?? null,
     createdAt: iso(row.created_at),
   };
 }
@@ -364,6 +402,11 @@ export class PostgresRepository implements Repository {
     return mapFix(res.rows[0]);
   }
 
+  async getFix(id: string): Promise<FixRecord | null> {
+    const res = await this.pool.query('select * from fixes where id = $1', [id]);
+    return res.rows[0] ? mapFix(res.rows[0]) : null;
+  }
+
   async updateFix(
     id: string,
     patch: Partial<Pick<FixRecord, 'status' | 'prUrl'>>,
@@ -420,5 +463,122 @@ export class PostgresRepository implements Repository {
       ? await this.pool.query('select * from reports where target_id = $1 order by created_at', [targetId])
       : await this.pool.query('select * from reports order by created_at');
     return res.rows.map(mapReport);
+  }
+
+  async createUser(input: {
+    email: string;
+    name?: string | null;
+    passwordHash: string;
+  }): Promise<User> {
+    const res = await this.pool.query(
+      'insert into users (email, name, password_hash) values ($1, $2, $3) returning *',
+      [input.email, input.name ?? null, input.passwordHash],
+    );
+    return mapUser(res.rows[0]);
+  }
+
+  async getUser(id: string): Promise<User | null> {
+    const res = await this.pool.query('select * from users where id = $1', [id]);
+    return res.rows[0] ? mapUser(res.rows[0]) : null;
+  }
+
+  async getUserByEmail(email: string): Promise<UserRecord | null> {
+    const res = await this.pool.query('select * from users where email = $1', [email]);
+    return res.rows[0] ? mapUserRecord(res.rows[0]) : null;
+  }
+
+  async createSession(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<SessionRecord> {
+    const res = await this.pool.query(
+      'insert into sessions (user_id, token_hash, expires_at) values ($1, $2, $3) returning *',
+      [input.userId, input.tokenHash, input.expiresAt],
+    );
+    return mapSession(res.rows[0]);
+  }
+
+  async getSessionByTokenHash(
+    tokenHash: string,
+    nowIso: string,
+  ): Promise<{ session: SessionRecord; user: User } | null> {
+    const res = await this.pool.query(
+      'select * from sessions where token_hash = $1 and expires_at > $2',
+      [tokenHash, nowIso],
+    );
+    if (!res.rows[0]) return null;
+    const session = mapSession(res.rows[0]);
+    const user = await this.getUser(session.userId);
+    if (!user) return null;
+    return { session, user };
+  }
+
+  async deleteSession(tokenHash: string): Promise<boolean> {
+    const res = await this.pool.query('delete from sessions where token_hash = $1', [tokenHash]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async addProjectMember(
+    projectId: string,
+    userId: string,
+    role: ProjectRole,
+  ): Promise<ProjectMember> {
+    await this.pool.query(
+      `insert into project_members (project_id, user_id, role) values ($1, $2, $3)
+       on conflict (project_id, user_id) do update set role = excluded.role`,
+      [projectId, userId, role],
+    );
+    return (await this.getProjectMember(projectId, userId)) as ProjectMember;
+  }
+
+  async getProjectMember(projectId: string, userId: string): Promise<ProjectMember | null> {
+    const res = await this.pool.query(
+      `select m.project_id, m.user_id, m.role, m.created_at, u.email, u.name
+       from project_members m join users u on u.id = m.user_id
+       where m.project_id = $1 and m.user_id = $2`,
+      [projectId, userId],
+    );
+    return res.rows[0] ? mapMember(res.rows[0]) : null;
+  }
+
+  async updateProjectMember(
+    projectId: string,
+    userId: string,
+    role: ProjectRole,
+  ): Promise<ProjectMember | null> {
+    const res = await this.pool.query(
+      'update project_members set role = $3 where project_id = $1 and user_id = $2',
+      [projectId, userId, role],
+    );
+    if (!res.rowCount) return null;
+    return this.getProjectMember(projectId, userId);
+  }
+
+  async removeProjectMember(projectId: string, userId: string): Promise<boolean> {
+    const res = await this.pool.query(
+      'delete from project_members where project_id = $1 and user_id = $2',
+      [projectId, userId],
+    );
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async listProjectMembers(projectId: string): Promise<ProjectMember[]> {
+    const res = await this.pool.query(
+      `select m.project_id, m.user_id, m.role, m.created_at, u.email, u.name
+       from project_members m join users u on u.id = m.user_id
+       where m.project_id = $1 order by m.created_at`,
+      [projectId],
+    );
+    return res.rows.map(mapMember);
+  }
+
+  async listProjectsForUser(userId: string): Promise<Project[]> {
+    const res = await this.pool.query(
+      `select p.* from projects p join project_members m on m.project_id = p.id
+       where m.user_id = $1 order by p.created_at`,
+      [userId],
+    );
+    return res.rows.map(mapProject);
   }
 }

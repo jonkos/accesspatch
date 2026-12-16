@@ -81,16 +81,11 @@ h3 {
   font-size: 1.05rem;
 }
 
-.brand-mark {
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
+.brand-logo {
+  width: 34px;
+  height: 34px;
+  display: block;
   border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
-  font-size: 0.85rem;
-  font-weight: 800;
 }
 
 .nav-links {

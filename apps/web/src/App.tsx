@@ -42,6 +42,10 @@ export default function App() {
   const [authRequired, setAuthRequired] = useState(false);
   const [showTokenForm, setShowTokenForm] = useState(false);
   const [tokenInput, setTokenInput] = useState(getToken() ?? '');
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authName, setAuthName] = useState('');
 
   async function guard(fn: () => Promise<void>): Promise<void> {
     setError(null);
@@ -309,6 +313,52 @@ export default function App() {
     void loadProjects();
   }
 
+  function handleEmailAuth(event: FormEvent): void {
+    event.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    const action =
+      authMode === 'register'
+        ? api.register(authEmail, authPassword, authName)
+        : api.login(authEmail, authPassword);
+
+    void action
+      .then((result) => {
+        setToken(result.token);
+        setTokenInput(result.token);
+        setAuthRequired(false);
+        setAuthEmail('');
+        setAuthPassword('');
+        setAuthName('');
+        return loadProjects();
+      })
+      .catch((err) => {
+        if (err instanceof UnauthorizedError) setError('Invalid email or password.');
+        else setError(err instanceof Error ? err.message : String(err));
+      })
+      .finally(() => setLoading(false));
+  }
+
+  function handleSignOut(): void {
+    void api
+      .logout()
+      .catch(() => undefined)
+      .finally(() => {
+        setToken(null);
+        setTokenInput('');
+        setProject(null);
+        setTarget(null);
+        setTargets([]);
+        setIssues([]);
+        setScans([]);
+        setFixes([]);
+        setReports([]);
+        setAuthRequired(true);
+        setNotice('Signed out.');
+      });
+  }
+
   function resetToProjects(): void {
     setProject(null);
     setTarget(null);
@@ -326,9 +376,7 @@ export default function App() {
       <header className="topbar">
         <div className="container topbar-inner">
           <button type="button" className="brand linklike" onClick={resetToProjects}>
-            <span className="brand-mark" aria-hidden="true">
-              A
-            </span>
+            <img className="brand-logo" src="./logo.svg" alt="" width={30} height={30} />
             AccessPatch
           </button>
           <div className="topbar-actions">
@@ -346,6 +394,11 @@ export default function App() {
             >
               API token
             </button>
+            {getToken() ? (
+              <button type="button" className="btn btn-ghost btn-sm" onClick={handleSignOut}>
+                Sign out
+              </button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -387,26 +440,55 @@ export default function App() {
 
         {authRequired ? (
           <section className="panel">
-            <h1>Sign in</h1>
-            <p>
-              This AccessPatch API requires a token. Enter the value of{' '}
-              <code>ACCESS_PATCH_TOKEN</code>.
-            </p>
-            <form onSubmit={handleSaveToken} className="stack">
-              <label htmlFor="gate-token">API token</label>
+            <h1>{authMode === 'register' ? 'Create account' : 'Sign in'}</h1>
+            <p>Sign in with your email, or use the self-host API token.</p>
+            <form onSubmit={handleEmailAuth} className="stack">
+              {authMode === 'register' && (
+                <>
+                  <label htmlFor="auth-name">Name</label>
+                  <input
+                    id="auth-name"
+                    value={authName}
+                    onChange={(event) => setAuthName(event.target.value)}
+                    autoComplete="name"
+                  />
+                </>
+              )}
+              <label htmlFor="auth-email">Email</label>
               <input
-                id="gate-token"
-                type="password"
-                value={tokenInput}
-                onChange={(event) => setTokenInput(event.target.value)}
-                autoComplete="off"
+                id="auth-email"
+                type="email"
+                value={authEmail}
+                onChange={(event) => setAuthEmail(event.target.value)}
+                autoComplete="email"
+                required
               />
-              <div>
-                <button type="submit" className="btn btn-primary">
-                  Continue
+              <label htmlFor="auth-password">Password</label>
+              <input
+                id="auth-password"
+                type="password"
+                value={authPassword}
+                onChange={(event) => setAuthPassword(event.target.value)}
+                autoComplete={authMode === 'register' ? 'new-password' : 'current-password'}
+                minLength={authMode === 'register' ? 8 : 1}
+                required
+              />
+              <div className="row">
+                <button type="submit" className="btn btn-primary" disabled={loading}>
+                  {authMode === 'register' ? 'Create account' : 'Sign in'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setAuthMode(authMode === 'register' ? 'login' : 'register')}
+                >
+                  {authMode === 'register' ? 'Have an account? Sign in' : 'New here? Create account'}
                 </button>
               </div>
             </form>
+            <p className="muted small" style={{ marginTop: '14px' }}>
+              Self-host token instead: use the <strong>API token</strong> button above.
+            </p>
           </section>
         ) : target ? (
           <TargetView

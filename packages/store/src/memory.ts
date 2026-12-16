@@ -7,16 +7,25 @@ import type {
   IssueStatus,
   NewTarget,
   Project,
+  ProjectMember,
+  ProjectRole,
   ReportRecord,
   Repository,
   Scan,
   ScanMergeCounts,
+  SessionRecord,
   Target,
+  User,
+  UserRecord,
 } from './types.js';
 import { mergeIssues } from './merge.js';
 
 function now(): string {
   return new Date().toISOString();
+}
+
+function toPublicUser(record: UserRecord): User {
+  return { id: record.id, email: record.email, name: record.name, createdAt: record.createdAt };
 }
 
 function byCreated<T extends { createdAt: string }>(a: T, b: T): number {
@@ -30,6 +39,12 @@ export class InMemoryRepository implements Repository {
   private issues = new Map<string, IssueRecord>();
   private fixes = new Map<string, FixRecord>();
   private reports = new Map<string, ReportRecord>();
+  private users = new Map<string, UserRecord>();
+  private sessions = new Map<string, SessionRecord & { tokenHash: string }>();
+  private members = new Map<
+    string,
+    { projectId: string; userId: string; role: ProjectRole; createdAt: string }
+  >();
 
   async listProjects(): Promise<Project[]> {
     return [...this.projects.values()].sort(byCreated);
@@ -93,6 +108,9 @@ export class InMemoryRepository implements Repository {
     if (!this.projects.has(id)) return false;
     for (const target of [...this.targets.values()]) {
       if (target.projectId === id) this.removeTargetData(target.id);
+    }
+    for (const member of [...this.members.values()]) {
+      if (member.projectId === id) this.members.delete(`${member.projectId}:${member.userId}`);
     }
     this.projects.delete(id);
     return true;
@@ -270,6 +288,10 @@ export class InMemoryRepository implements Repository {
     return fix;
   }
 
+  async getFix(id: string): Promise<FixRecord | null> {
+    return this.fixes.get(id) ?? null;
+  }
+
   async updateFix(
     id: string,
     patch: Partial<Pick<FixRecord, 'status' | 'prUrl'>>,
@@ -324,6 +346,141 @@ export class InMemoryRepository implements Repository {
   async listReports(targetId?: string): Promise<ReportRecord[]> {
     return [...this.reports.values()]
       .filter((report) => !targetId || report.targetId === targetId)
+      .sort(byCreated);
+  }
+
+  async createUser(input: {
+    email: string;
+    name?: string | null;
+    passwordHash: string;
+  }): Promise<User> {
+    const record: UserRecord = {
+      id: randomUUID(),
+      email: input.email,
+      name: input.name ?? null,
+      passwordHash: input.passwordHash,
+      createdAt: now(),
+    };
+    this.users.set(record.id, record);
+    return toPublicUser(record);
+  }
+
+  async getUser(id: string): Promise<User | null> {
+    const record = this.users.get(id);
+    return record ? toPublicUser(record) : null;
+  }
+
+  async getUserByEmail(email: string): Promise<UserRecord | null> {
+    for (const record of this.users.values()) {
+      if (record.email === email) return record;
+    }
+    return null;
+  }
+
+  async createSession(input: {
+    userId: string;
+    tokenHash: string;
+    expiresAt: string;
+  }): Promise<SessionRecord> {
+    const record: SessionRecord & { tokenHash: string } = {
+      id: randomUUID(),
+      userId: input.userId,
+      tokenHash: input.tokenHash,
+      expiresAt: input.expiresAt,
+      createdAt: now(),
+    };
+    this.sessions.set(input.tokenHash, record);
+    return {
+      id: record.id,
+      userId: record.userId,
+      expiresAt: record.expiresAt,
+      createdAt: record.createdAt,
+    };
+  }
+
+  async getSessionByTokenHash(
+    tokenHash: string,
+    nowIso: string,
+  ): Promise<{ session: SessionRecord; user: User } | null> {
+    const session = this.sessions.get(tokenHash);
+    if (!session) return null;
+    if (new Date(session.expiresAt).getTime() <= new Date(nowIso).getTime()) return null;
+    const user = this.users.get(session.userId);
+    if (!user) return null;
+    return {
+      session: {
+        id: session.id,
+        userId: session.userId,
+        expiresAt: session.expiresAt,
+        createdAt: session.createdAt,
+      },
+      user: toPublicUser(user),
+    };
+  }
+
+  async deleteSession(tokenHash: string): Promise<boolean> {
+    return this.sessions.delete(tokenHash);
+  }
+
+  async addProjectMember(
+    projectId: string,
+    userId: string,
+    role: ProjectRole,
+  ): Promise<ProjectMember> {
+    const key = `${projectId}:${userId}`;
+    const existing = this.members.get(key);
+    if (existing) existing.role = role;
+    else this.members.set(key, { projectId, userId, role, createdAt: now() });
+    return (await this.getProjectMember(projectId, userId)) as ProjectMember;
+  }
+
+  async getProjectMember(projectId: string, userId: string): Promise<ProjectMember | null> {
+    const member = this.members.get(`${projectId}:${userId}`);
+    if (!member) return null;
+    const user = this.users.get(userId);
+    if (!user) return null;
+    return {
+      projectId: member.projectId,
+      userId: member.userId,
+      role: member.role,
+      email: user.email,
+      name: user.name,
+      createdAt: member.createdAt,
+    };
+  }
+
+  async updateProjectMember(
+    projectId: string,
+    userId: string,
+    role: ProjectRole,
+  ): Promise<ProjectMember | null> {
+    const member = this.members.get(`${projectId}:${userId}`);
+    if (!member) return null;
+    member.role = role;
+    return this.getProjectMember(projectId, userId);
+  }
+
+  async removeProjectMember(projectId: string, userId: string): Promise<boolean> {
+    return this.members.delete(`${projectId}:${userId}`);
+  }
+
+  async listProjectMembers(projectId: string): Promise<ProjectMember[]> {
+    const result: ProjectMember[] = [];
+    for (const member of this.members.values()) {
+      if (member.projectId !== projectId) continue;
+      const view = await this.getProjectMember(projectId, member.userId);
+      if (view) result.push(view);
+    }
+    return result.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  }
+
+  async listProjectsForUser(userId: string): Promise<Project[]> {
+    const projectIds = new Set<string>();
+    for (const member of this.members.values()) {
+      if (member.userId === userId) projectIds.add(member.projectId);
+    }
+    return [...this.projects.values()]
+      .filter((project) => projectIds.has(project.id))
       .sort(byCreated);
   }
 }

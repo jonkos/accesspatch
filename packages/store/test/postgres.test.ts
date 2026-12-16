@@ -30,7 +30,7 @@ const langIssue: Issue = {
   beforeAll(async () => {
     pool = createPool(databaseUrl as string);
     await runMigrations(pool);
-    await pool.query('truncate projects cascade');
+    await pool.query('truncate projects, users cascade');
     repo = new PostgresRepository(pool);
   });
 
@@ -101,5 +101,32 @@ const langIssue: Issue = {
     expect(await repo.listTargets(project.id)).toEqual([]);
     expect(await repo.listReports(target.id)).toEqual([]);
     expect(await repo.listIssues(target.id)).toEqual([]);
+  });
+
+  it('persists users, sessions and project members', async () => {
+    const user = await repo.createUser({
+      email: 'pg@example.com',
+      name: 'PG',
+      passwordHash: 'hash',
+    });
+    const session = await repo.createSession({
+      userId: user.id,
+      tokenHash: 'pgth',
+      expiresAt: '2999-01-01T00:00:00.000Z',
+    });
+    expect(session.userId).toBe(user.id);
+    expect((await repo.getSessionByTokenHash('pgth', '2026-01-01T00:00:00.000Z'))?.user.email).toBe(
+      'pg@example.com',
+    );
+
+    const project = await repo.createProject('Team');
+    const member = await repo.addProjectMember(project.id, user.id, 'editor');
+    expect(member.role).toBe('editor');
+    expect((await repo.listProjectsForUser(user.id)).map((p) => p.id)).toEqual([project.id]);
+    expect((await repo.getProjectMember(project.id, user.id))?.email).toBe('pg@example.com');
+    expect((await repo.updateProjectMember(project.id, user.id, 'viewer'))?.role).toBe('viewer');
+    expect((await repo.listProjectMembers(project.id)).map((m) => m.role)).toEqual(['viewer']);
+    expect(await repo.removeProjectMember(project.id, user.id)).toBe(true);
+    expect(await repo.deleteSession('pgth')).toBe(true);
   });
 });
