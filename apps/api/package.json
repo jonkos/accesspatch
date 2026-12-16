@@ -10,6 +10,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@accesspatch/billing": "workspace:*",
     "@accesspatch/core": "workspace:*",
     "@accesspatch/github": "workspace:*",
     "@accesspatch/report": "workspace:*",

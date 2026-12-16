@@ -37,8 +37,8 @@ hosted SaaS-ready).
 ## v1.1 — Shopify, billing and production hardening
 
 1. [x] Shopify REST integration for store pages
-2. [ ] Plans and limits: project plan field, migration, enforcement
-3. [ ] Stripe billing: checkout session + webhook plan updates
+2. [x] Plans and limits: project plan field, migration, enforcement
+3. [x] Stripe billing: checkout session + webhook plan updates
 4. [ ] Dashboard: plan display + upgrade button
 5. [ ] Production hardening: compose healthchecks, deploy docs, docker build
        in CI

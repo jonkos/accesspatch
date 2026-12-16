@@ -17,6 +17,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@accesspatch/billing':
+        specifier: workspace:*
+        version: link:../../packages/billing
       '@accesspatch/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -107,6 +110,22 @@ importers:
       vite:
         specifier: ^5.4.11
         version: 5.4.21(@types/node@22.20.8)
+
+  packages/billing:
+    dependencies:
+      stripe:
+        specifier: ^23.3.0
+        version: 23.3.0(@types/node@22.20.8)
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.8)
 
   packages/core:
     dependencies:
@@ -1327,6 +1346,15 @@ packages:
   std-env@3.10.0:
     resolution: {integrity: sha512-5GS12FdOZNliM5mAOxFRg7Ir0pWz8MdpYm6AY6VPkGpbA7ZzmbzNcBJQ0GPvvyWgcY7QAhCgf9Uy89I03faLkg==}
 
+  stripe@23.3.0:
+    resolution: {integrity: sha512-bRi5Ow6G0/d+S+lOhlLnpMUqg5j0ZmW/64/GO+Y37VuJghaRctpF0ypnUcC9WKlFczzyFOgZImZsEfR6PPXG6w==}
+    engines: {node: '>=20'}
+    peerDependencies:
+      '@types/node': '>=20'
+    peerDependenciesMeta:
+      '@types/node':
+        optional: true
+
   thread-stream@4.2.1:
     resolution: {integrity: sha512-Stg6edJXC/6/xqGwSXwFokrUhChJ18amEjpKH89WrQQ0oVFDF+pUUcTpiwWhFUrE89Vf16FBOlwhaw+lescxMQ==}
     engines: {node: '>=20'}
@@ -2527,6 +2555,10 @@ snapshots:
   statuses@2.0.2: {}
 
   std-env@3.10.0: {}
+
+  stripe@23.3.0(@types/node@22.20.8):
+    optionalDependencies:
+      '@types/node': 22.20.8
 
   thread-stream@4.2.1:
     dependencies:

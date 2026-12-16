@@ -27,6 +27,9 @@ function mapProject(row: Row): Project {
     name: row.name,
     brandName: row.brand_name ?? null,
     brandColor: row.brand_color ?? null,
+    plan: row.plan ?? 'free',
+    stripeCustomerId: row.stripe_customer_id ?? null,
+    stripeSubscriptionId: row.stripe_subscription_id ?? null,
     createdAt: iso(row.created_at),
   };
 }
@@ -121,16 +124,53 @@ export class PostgresRepository implements Repository {
 
   async updateProject(
     id: string,
-    patch: Partial<Pick<Project, 'name' | 'brandName' | 'brandColor'>>,
+    patch: Partial<
+      Pick<
+        Project,
+        | 'name'
+        | 'brandName'
+        | 'brandColor'
+        | 'plan'
+        | 'stripeCustomerId'
+        | 'stripeSubscriptionId'
+      >
+    >,
   ): Promise<Project | null> {
     const existing = await this.getProject(id);
     if (!existing) return null;
     const next: Project = { ...existing, ...patch };
     await this.pool.query(
-      'update projects set name = $2, brand_name = $3, brand_color = $4 where id = $1',
-      [id, next.name, next.brandName, next.brandColor],
+      `update projects
+       set name = $2, brand_name = $3, brand_color = $4, plan = $5,
+           stripe_customer_id = $6, stripe_subscription_id = $7
+       where id = $1`,
+      [
+        id,
+        next.name,
+        next.brandName,
+        next.brandColor,
+        next.plan,
+        next.stripeCustomerId,
+        next.stripeSubscriptionId,
+      ],
     );
     return next;
+  }
+
+  async getProjectByStripeCustomerId(customerId: string): Promise<Project | null> {
+    const res = await this.pool.query(
+      'select * from projects where stripe_customer_id = $1 limit 1',
+      [customerId],
+    );
+    return res.rows[0] ? mapProject(res.rows[0]) : null;
+  }
+
+  async getProjectByStripeSubscriptionId(subscriptionId: string): Promise<Project | null> {
+    const res = await this.pool.query(
+      'select * from projects where stripe_subscription_id = $1 limit 1',
+      [subscriptionId],
+    );
+    return res.rows[0] ? mapProject(res.rows[0]) : null;
   }
 
   async deleteProject(id: string): Promise<boolean> {

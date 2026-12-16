@@ -1,5 +1,6 @@
 import type { Issue, Severity } from '@accesspatch/core';
 
+export type Plan = 'free' | 'pro' | 'agency';
 export type TargetSchedule = 'manual' | 'daily' | 'weekly';
 export type ScanStatus = 'queued' | 'running' | 'done' | 'failed';
 export type IssueStatus = 'open' | 'fixed' | 'regressed';
@@ -10,6 +11,9 @@ export interface Project {
   name: string;
   brandName: string | null;
   brandColor: string | null;
+  plan: Plan;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
   createdAt: string;
 }
 
@@ -96,8 +100,20 @@ export interface Repository {
   createProject(name: string): Promise<Project>;
   updateProject(
     id: string,
-    patch: Partial<Pick<Project, 'name' | 'brandName' | 'brandColor'>>,
+    patch: Partial<
+      Pick<
+        Project,
+        | 'name'
+        | 'brandName'
+        | 'brandColor'
+        | 'plan'
+        | 'stripeCustomerId'
+        | 'stripeSubscriptionId'
+      >
+    >,
   ): Promise<Project | null>;
+  getProjectByStripeCustomerId(customerId: string): Promise<Project | null>;
+  getProjectByStripeSubscriptionId(subscriptionId: string): Promise<Project | null>;
   deleteProject(id: string): Promise<boolean>;
 
   listTargets(projectId?: string): Promise<Target[]>;

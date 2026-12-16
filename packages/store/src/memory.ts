@@ -45,6 +45,9 @@ export class InMemoryRepository implements Repository {
       name,
       brandName: null,
       brandColor: null,
+      plan: 'free',
+      stripeCustomerId: null,
+      stripeSubscriptionId: null,
       createdAt: now(),
     };
     this.projects.set(project.id, project);
@@ -53,13 +56,37 @@ export class InMemoryRepository implements Repository {
 
   async updateProject(
     id: string,
-    patch: Partial<Pick<Project, 'name' | 'brandName' | 'brandColor'>>,
+    patch: Partial<
+      Pick<
+        Project,
+        | 'name'
+        | 'brandName'
+        | 'brandColor'
+        | 'plan'
+        | 'stripeCustomerId'
+        | 'stripeSubscriptionId'
+      >
+    >,
   ): Promise<Project | null> {
     const existing = this.projects.get(id);
     if (!existing) return null;
     const next: Project = { ...existing, ...patch };
     this.projects.set(id, next);
     return next;
+  }
+
+  async getProjectByStripeCustomerId(customerId: string): Promise<Project | null> {
+    for (const project of this.projects.values()) {
+      if (project.stripeCustomerId === customerId) return project;
+    }
+    return null;
+  }
+
+  async getProjectByStripeSubscriptionId(subscriptionId: string): Promise<Project | null> {
+    for (const project of this.projects.values()) {
+      if (project.stripeSubscriptionId === subscriptionId) return project;
+    }
+    return null;
   }
 
   async deleteProject(id: string): Promise<boolean> {

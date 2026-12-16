@@ -21,6 +21,11 @@ import {
   applyFixesToShopify,
   type ShopifyClient,
 } from '@accesspatch/shopify';
+import {
+  isPaidPlan,
+  targetLimit,
+  type BillingClient,
+} from '@accesspatch/billing';
 import { runScan } from './runner.js';
 
 export interface AppOptions {
@@ -34,6 +39,8 @@ export interface AppOptions {
   githubWebhookSecret?: string;
   wordpressClient?: WordPressClient;
   shopifyClient?: ShopifyClient;
+  billingClient?: BillingClient;
+  publicUrl?: string;
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -43,6 +50,8 @@ const projectPatchSchema = z.object({
   brandName: z.string().min(1).nullable().optional(),
   brandColor: z.string().min(1).nullable().optional(),
 });
+
+const checkoutSchema = z.object({ plan: z.enum(['pro', 'agency']) });
 
 const targetSchema = z.object({
   name: z.string().min(1),
@@ -112,6 +121,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (!request.url.startsWith('/api/')) return;
     if (request.url.startsWith('/api/health')) return;
     if (request.url.startsWith('/api/github/webhook')) return;
+    if (request.url.startsWith('/api/stripe/webhook')) return;
 
     const auth = request.headers.authorization;
     const bearer = auth?.startsWith('Bearer ') ? auth.slice('Bearer '.length) : undefined;
@@ -169,6 +179,16 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
       const project = await repo.getProject(request.params.id);
       if (!project) return reply.code(404).send({ error: 'Project not found' });
+
+      const existingTargets = await repo.listTargets(project.id);
+      const limit = targetLimit(project.plan);
+      if (existingTargets.length >= limit) {
+        return reply.code(403).send({
+          error: `Plan limit reached: the ${project.plan} plan allows ${limit} target(s). Upgrade to add more.`,
+          plan: project.plan,
+          limit,
+        });
+      }
 
       const target = await repo.createTarget({
         projectId: project.id,
@@ -509,6 +529,94 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       }
     },
   );
+
+  // Billing
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/api/projects/:id/checkout',
+    async (request, reply) => {
+      const parsed = checkoutSchema.safeParse(request.body);
+      if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+
+      const client = options.billingClient;
+      if (!client) {
+        return reply.code(400).send({
+          error: 'Billing is not configured (set STRIPE_SECRET_KEY and price ids)',
+        });
+      }
+
+      const baseUrl = (options.publicUrl ?? 'http://localhost:8080').replace(/\/$/, '');
+      try {
+        const session = await client.createCheckoutSession({
+          projectId: project.id,
+          plan: parsed.data.plan,
+          successUrl: `${baseUrl}/?checkout=success`,
+          cancelUrl: `${baseUrl}/?checkout=cancel`,
+        });
+        return { url: session.url };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send({ error: err instanceof Error ? err.message : 'Stripe request failed' });
+      }
+    },
+  );
+
+  app.post('/api/stripe/webhook', async (request, reply) => {
+    const client = options.billingClient;
+    if (!client) return reply.code(400).send({ error: 'Billing is not configured' });
+
+    const raw = (request as unknown as { rawBody?: string }).rawBody;
+    const header = request.headers['stripe-signature'];
+    const signature = typeof header === 'string' ? header : undefined;
+    if (!raw || !signature) {
+      return reply.code(400).send({ error: 'Missing payload or signature' });
+    }
+
+    let event;
+    try {
+      event = client.verifyWebhook(raw, signature);
+    } catch {
+      return reply.code(401).send({ error: 'Invalid signature' });
+    }
+
+    const object = event.data.object;
+    const projectId = object.metadata?.projectId;
+    const plan = object.metadata?.plan;
+
+    try {
+      if (event.type === 'checkout.session.completed' && projectId && isPaidPlan(plan)) {
+        await repo.updateProject(projectId, {
+          plan,
+          stripeCustomerId: object.customer ?? null,
+          stripeSubscriptionId: object.subscription ?? null,
+        });
+      } else if (
+        event.type === 'customer.subscription.deleted' ||
+        event.type === 'customer.subscription.updated'
+      ) {
+        const active = object.status === 'active' || object.status === 'trialing';
+        const nextPlan =
+          event.type === 'customer.subscription.deleted' || !active
+            ? 'free'
+            : isPaidPlan(plan)
+              ? plan
+              : 'pro';
+        if (projectId) {
+          await repo.updateProject(projectId, { plan: nextPlan });
+        } else if (object.id) {
+          const project = await repo.getProjectByStripeSubscriptionId(object.id);
+          if (project) await repo.updateProject(project.id, { plan: nextPlan });
+        }
+      }
+      return { received: true };
+    } catch (err) {
+      return reply
+        .code(500)
+        .send({ error: err instanceof Error ? err.message : 'Webhook handling failed' });
+    }
+  });
 
   // Dashboard (built static site), when present.
   if (options.webDir && existsSync(options.webDir)) {

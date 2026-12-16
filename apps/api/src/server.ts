@@ -3,6 +3,7 @@ import { createPool, createRepository, runMigrations } from '@accesspatch/store'
 import { createGitHubAppClient } from '@accesspatch/github';
 import { createWordPressClient } from '@accesspatch/wordpress';
 import { createShopifyClient } from '@accesspatch/shopify';
+import { createStripeBillingClient } from '@accesspatch/billing';
 import { buildApp } from './app.js';
 import { Scheduler } from './scheduler.js';
 
@@ -53,6 +54,18 @@ async function main(): Promise<void> {
         })
       : undefined;
 
+  const stripeKey = process.env.STRIPE_SECRET_KEY;
+  const billingClient = stripeKey
+    ? createStripeBillingClient({
+        secretKey: stripeKey,
+        webhookSecret: process.env.STRIPE_WEBHOOK_SECRET,
+        prices: {
+          pro: process.env.STRIPE_PRICE_PRO,
+          agency: process.env.STRIPE_PRICE_AGENCY,
+        },
+      })
+    : undefined;
+
   const app = await buildApp({
     repo,
     token: process.env.ACCESS_PATCH_TOKEN,
@@ -64,6 +77,8 @@ async function main(): Promise<void> {
     githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
     wordpressClient,
     shopifyClient,
+    billingClient,
+    publicUrl: process.env.PUBLIC_URL,
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;
