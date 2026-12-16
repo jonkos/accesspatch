@@ -90,6 +90,14 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('button', { name: 'Send digest now', exact: true }).click();
       await page.getByText('Digest sent to 1 member(s).', { exact: true }).waitFor();
 
+      const downloadPromise = page.waitForEvent('download');
+      await page
+        .getByRole('button', { name: 'Download evidence pack (ZIP)', exact: true })
+        .click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toMatch(/\.zip$/);
+      await page.getByText('Evidence pack downloaded.', { exact: true }).waitFor();
+
       await page.getByRole('button', { name: 'Account', exact: true }).click();
       await page.getByRole('heading', { name: 'Account', exact: true }).waitFor();
       await page.getByText(/Signed in as e2e-/).waitFor();

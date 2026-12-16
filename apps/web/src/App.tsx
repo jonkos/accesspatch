@@ -68,6 +68,8 @@ function describeAuditEvent(event: AuditEvent): string {
       return `Plan ${text('from')} → ${text('to')}`;
     case 'digest.sent':
       return `Digest sent to ${count('recipients')} member(s): ${count('newIssues')} new, ${count('fixedIssues')} fixed, ${count('regressedIssues')} regressed`;
+    case 'evidence.exported':
+      return `Evidence pack exported (${count('reports')} report(s), ${count('scans')} scan(s))`;
     case 'pull_request.opened':
       return `Opened pull request with ${count('fixesRecorded')} fix(es)`;
     case 'wordpress.applied':
@@ -551,6 +553,22 @@ export default function App() {
       setNotice(
         `Digest sent to ${result.sent} member(s)${result.failed ? `, ${result.failed} failed` : ''}.`,
       );
+    });
+  }
+
+  function handleDownloadEvidence(): void {
+    if (!project) return;
+    void guard(async () => {
+      const blob = await api.downloadEvidencePack(project.id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `accesspatch-evidence-${project.id}.zip`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      setNotice('Evidence pack downloaded.');
     });
   }
 
@@ -1423,6 +1441,24 @@ export default function App() {
               <p className="muted small">
                 Last digest: {project.digestLastSentAt ? formatDate(project.digestLastSentAt) : 'never'}
               </p>
+            </section>
+
+            <section className="panel">
+              <h2>Evidence pack</h2>
+              <p className="muted small">
+                Download a ZIP with project metadata, targets, issues, scans, fixes, HTML
+                reports, and the audit log as CSV and JSON.
+              </p>
+              <div className="row">
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleDownloadEvidence}
+                  disabled={loading}
+                >
+                  Download evidence pack (ZIP)
+                </button>
+              </div>
             </section>
 
             <section className="panel">

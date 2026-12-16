@@ -55,7 +55,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   return (await res.text()) as unknown as T;
 }
 
-async function downloadPdf(path: string): Promise<Blob> {
+async function downloadFile(path: string): Promise<Blob> {
   const headers: Record<string, string> = {};
   if (token) headers.authorization = `Bearer ${token}`;
   const res = await fetch(path, { headers });
@@ -256,5 +256,7 @@ export const api = {
   listReports: (targetId: string) =>
     request<ReportRecord[]>(`/api/reports?targetId=${encodeURIComponent(targetId)}`),
   getReport: (id: string) => request<ReportRecord>(`/api/reports/${id}`),
-  downloadReportPdf: (id: string) => downloadPdf(`/api/reports/${id}/pdf`),
+  downloadReportPdf: (id: string) => downloadFile(`/api/reports/${id}/pdf`),
+  downloadEvidencePack: (projectId: string) =>
+    downloadFile(`/api/projects/${projectId}/evidence`),
 };
