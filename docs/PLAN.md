@@ -14,7 +14,7 @@ hosted SaaS-ready).
        issues, fixes, reports; serves dashboard
 4. [x] Scan runner + continuous monitoring: run scans (static + render), store
        results, schedule daily/weekly, regression history
-5. [ ] Dashboard `apps/web` (React + Vite): projects, targets, scans, issues,
+5. [x] Dashboard `apps/web` (React + Vite): projects, targets, scans, issues,
        fixes, reports
 6. [ ] GitHub integration: GitHub App / PR-based fixes for fixable rules
        (Octokit), webhook, tests and docs

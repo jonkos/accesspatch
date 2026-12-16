@@ -1,0 +1,692 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { api, getToken, setToken, UnauthorizedError } from './api';
+import type { IssueRecord, Project, ReportRecord, Scan, Target, FixRecord } from './types';
+
+type IssueFilter = 'all' | 'open' | 'fixed' | 'regressed';
+
+const STANDARDS = ['WCAG 2.2 AA', 'EAA / EN 301 549', 'ADA (WCAG 2.2 AA)'];
+
+function formatDate(value: string | null | undefined): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
+
+export default function App() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [project, setProject] = useState<Project | null>(null);
+  const [targets, setTargets] = useState<Target[]>([]);
+  const [target, setTarget] = useState<Target | null>(null);
+  const [issues, setIssues] = useState<IssueRecord[]>([]);
+  const [scans, setScans] = useState<Scan[]>([]);
+  const [fixes, setFixes] = useState<FixRecord[]>([]);
+  const [reports, setReports] = useState<ReportRecord[]>([]);
+
+  const [issueFilter, setIssueFilter] = useState<IssueFilter>('all');
+  const [reportStandard, setReportStandard] = useState(STANDARDS[0]);
+
+  const [newProjectName, setNewProjectName] = useState('');
+  const [newTargetName, setNewTargetName] = useState('');
+  const [newTargetUrl, setNewTargetUrl] = useState('');
+  const [newTargetSchedule, setNewTargetSchedule] = useState<Target['schedule']>('manual');
+
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [authRequired, setAuthRequired] = useState(false);
+  const [showTokenForm, setShowTokenForm] = useState(false);
+  const [tokenInput, setTokenInput] = useState(getToken() ?? '');
+
+  async function guard(fn: () => Promise<void>): Promise<void> {
+    setError(null);
+    setLoading(true);
+    try {
+      await fn();
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        setAuthRequired(true);
+      } else {
+        setError(err instanceof Error ? err.message : String(err));
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadProjects(): Promise<void> {
+    await guard(async () => {
+      const list = await api.listProjects();
+      setProjects(list);
+      setAuthRequired(false);
+    });
+  }
+
+  useEffect(() => {
+    void loadProjects();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function refreshTarget(targetId: string, filter: IssueFilter = issueFilter): Promise<void> {
+    const [issueList, scanList, fixList, reportList] = await Promise.all([
+      api.listIssues(targetId, filter === 'all' ? undefined : filter),
+      api.listScans(targetId),
+      api.listFixes(targetId),
+      api.listReports(targetId),
+    ]);
+    setIssues(issueList);
+    setScans(scanList);
+    setFixes(fixList);
+    setReports(reportList);
+  }
+
+  function handleOpenProject(next: Project): void {
+    void guard(async () => {
+      setProject(next);
+      setTarget(null);
+      setNotice(null);
+      setTargets(await api.listTargets(next.id));
+    });
+  }
+
+  function handleOpenTarget(next: Target): void {
+    void guard(async () => {
+      setTarget(next);
+      setIssueFilter('all');
+      setNotice(null);
+      await refreshTarget(next.id, 'all');
+    });
+  }
+
+  function handleFilterChange(next: IssueFilter): void {
+    if (!target) return;
+    setIssueFilter(next);
+    void guard(async () => {
+      setIssues(await api.listIssues(target.id, next === 'all' ? undefined : next));
+    });
+  }
+
+  function handleScan(): void {
+    if (!target) return;
+    void guard(async () => {
+      const result = await api.scanTarget(target.id);
+      setNotice(
+        `Scan finished: ${result.scan.issueCount} issue(s) — ${result.counts.created} new, ${result.counts.fixed} fixed, ${result.counts.regressed} regressed.`,
+      );
+      await refreshTarget(target.id);
+    });
+  }
+
+  function handleProposeFix(issue: IssueRecord): void {
+    if (!target) return;
+    void guard(async () => {
+      await api.createFix(issue.id);
+      await refreshTarget(target.id);
+    });
+  }
+
+  function handleGenerateReport(): void {
+    if (!target) return;
+    void guard(async () => {
+      await api.generateReport(target.id, reportStandard);
+      setNotice(`Report generated (${reportStandard}).`);
+      await refreshTarget(target.id);
+    });
+  }
+
+  function handleViewReport(report: ReportRecord): void {
+    void guard(async () => {
+      const full = await api.getReport(report.id);
+      const blob = new Blob([full.html], { type: 'text/html' });
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
+  }
+
+  function handleCreateProject(event: FormEvent): void {
+    event.preventDefault();
+    const name = newProjectName.trim();
+    if (!name) return;
+    void guard(async () => {
+      const created = await api.createProject(name);
+      setNewProjectName('');
+      setProjects((prev) => [...prev, created]);
+    });
+  }
+
+  function handleCreateTarget(event: FormEvent): void {
+    event.preventDefault();
+    if (!project) return;
+    const name = newTargetName.trim();
+    const url = newTargetUrl.trim();
+    if (!name || !url) return;
+    void guard(async () => {
+      const created = await api.createTarget(project.id, {
+        name,
+        url,
+        schedule: newTargetSchedule,
+      });
+      setNewTargetName('');
+      setNewTargetUrl('');
+      setNewTargetSchedule('manual');
+      setTargets((prev) => [...prev, created]);
+    });
+  }
+
+  function handleSaveToken(event: FormEvent): void {
+    event.preventDefault();
+    setToken(tokenInput || null);
+    setShowTokenForm(false);
+    setAuthRequired(false);
+    void loadProjects();
+  }
+
+  function handleClearToken(): void {
+    setToken(null);
+    setTokenInput('');
+    setShowTokenForm(false);
+    setAuthRequired(false);
+    void loadProjects();
+  }
+
+  function resetToProjects(): void {
+    setProject(null);
+    setTarget(null);
+    setTargets([]);
+    setIssues([]);
+    setScans([]);
+    setFixes([]);
+    setReports([]);
+    setNotice(null);
+    void loadProjects();
+  }
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="container topbar-inner">
+          <button type="button" className="brand linklike" onClick={resetToProjects}>
+            <span className="brand-mark" aria-hidden="true">
+              A
+            </span>
+            AccessPatch
+          </button>
+          <div className="topbar-actions">
+            <span className="crumb">
+              {project ? project.name : 'Projects'}
+              {target ? ` / ${target.name}` : ''}
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={() => {
+                setShowTokenForm((value) => !value);
+                setTokenInput(getToken() ?? '');
+              }}
+            >
+              API token
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="container main">
+        {showTokenForm && (
+          <form className="panel token-form" onSubmit={handleSaveToken}>
+            <h2>API token</h2>
+            <label htmlFor="token">Send as Bearer token on every API request</label>
+            <input
+              id="token"
+              type="password"
+              value={tokenInput}
+              onChange={(event) => setTokenInput(event.target.value)}
+              placeholder="ACCESS_PATCH_TOKEN"
+              autoComplete="off"
+            />
+            <div className="row">
+              <button type="submit" className="btn btn-primary btn-sm">
+                Save token
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={handleClearToken}>
+                Clear
+              </button>
+            </div>
+          </form>
+        )}
+
+        {error && (
+          <div className="alert alert-error" role="alert">
+            {error}
+          </div>
+        )}
+        {notice && (
+          <div className="alert alert-info" role="status">
+            {notice}
+          </div>
+        )}
+
+        {authRequired ? (
+          <section className="panel">
+            <h1>Sign in</h1>
+            <p>
+              This AccessPatch API requires a token. Enter the value of{' '}
+              <code>ACCESS_PATCH_TOKEN</code>.
+            </p>
+            <form onSubmit={handleSaveToken} className="stack">
+              <label htmlFor="gate-token">API token</label>
+              <input
+                id="gate-token"
+                type="password"
+                value={tokenInput}
+                onChange={(event) => setTokenInput(event.target.value)}
+                autoComplete="off"
+              />
+              <div>
+                <button type="submit" className="btn btn-primary">
+                  Continue
+                </button>
+              </div>
+            </form>
+          </section>
+        ) : target ? (
+          <TargetView
+            target={target}
+            project={project}
+            issues={issues}
+            scans={scans}
+            fixes={fixes}
+            reports={reports}
+            issueFilter={issueFilter}
+            reportStandard={reportStandard}
+            loading={loading}
+            onBack={() => {
+              setTarget(null);
+              setIssueFilter('all');
+            }}
+            onFilterChange={handleFilterChange}
+            onStandardChange={setReportStandard}
+            onScan={handleScan}
+            onProposeFix={handleProposeFix}
+            onGenerateReport={handleGenerateReport}
+            onViewReport={handleViewReport}
+          />
+        ) : project ? (
+          <>
+            <div className="head-row">
+              <div>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={resetToProjects}>
+                  ← Projects
+                </button>
+                <h1>{project.name}</h1>
+              </div>
+            </div>
+            <p className="muted">Targets monitored in this project.</p>
+
+            <section className="panel">
+              <h2>Targets</h2>
+              {targets.length === 0 ? (
+                <p className="muted">No targets yet.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>URL</th>
+                      <th>Schedule</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {targets.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <button
+                            type="button"
+                            className="linklike"
+                            onClick={() => handleOpenTarget(item)}
+                          >
+                            {item.name}
+                          </button>
+                        </td>
+                        <td className="mono small">{item.url}</td>
+                        <td>{item.schedule}</td>
+                        <td className="right">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => handleOpenTarget(item)}
+                          >
+                            Open
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+
+            <section className="panel">
+              <h2>Add target</h2>
+              <form onSubmit={handleCreateTarget} className="form-grid">
+                <label htmlFor="target-name">Name</label>
+                <input
+                  id="target-name"
+                  value={newTargetName}
+                  onChange={(event) => setNewTargetName(event.target.value)}
+                  required
+                />
+                <label htmlFor="target-url">URL</label>
+                <input
+                  id="target-url"
+                  type="url"
+                  value={newTargetUrl}
+                  onChange={(event) => setNewTargetUrl(event.target.value)}
+                  placeholder="https://example.com"
+                  required
+                />
+                <label htmlFor="target-schedule">Schedule</label>
+                <select
+                  id="target-schedule"
+                  value={newTargetSchedule}
+                  onChange={(event) =>
+                    setNewTargetSchedule(event.target.value as Target['schedule'])
+                  }
+                >
+                  <option value="manual">Manual</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+                <div />
+                <div>
+                  <button type="submit" className="btn btn-primary">
+                    Add target
+                  </button>
+                </div>
+              </form>
+            </section>
+          </>
+        ) : (
+          <>
+            <h1>Projects</h1>
+            <p className="muted">
+              Accessibility monitoring and source-code fixes across your sites.
+            </p>
+
+            <section className="panel">
+              <h2>All projects</h2>
+              {projects.length === 0 ? (
+                <p className="muted">No projects yet. Create one below.</p>
+              ) : (
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Created</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {projects.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <button
+                            type="button"
+                            className="linklike"
+                            onClick={() => handleOpenProject(item)}
+                          >
+                            {item.name}
+                          </button>
+                        </td>
+                        <td>{formatDate(item.createdAt)}</td>
+                        <td className="right">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => handleOpenProject(item)}
+                          >
+                            Open
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </section>
+
+            <section className="panel">
+              <h2>New project</h2>
+              <form onSubmit={handleCreateProject} className="row">
+                <label htmlFor="project-name">Project name</label>
+                <input
+                  id="project-name"
+                  value={newProjectName}
+                  onChange={(event) => setNewProjectName(event.target.value)}
+                  required
+                />
+                <button type="submit" className="btn btn-primary">
+                  Create project
+                </button>
+              </form>
+            </section>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}
+
+interface TargetViewProps {
+  target: Target;
+  project: Project | null;
+  issues: IssueRecord[];
+  scans: Scan[];
+  fixes: FixRecord[];
+  reports: ReportRecord[];
+  issueFilter: IssueFilter;
+  reportStandard: string;
+  loading: boolean;
+  onBack: () => void;
+  onFilterChange: (value: IssueFilter) => void;
+  onStandardChange: (value: string) => void;
+  onScan: () => void;
+  onProposeFix: (issue: IssueRecord) => void;
+  onGenerateReport: () => void;
+  onViewReport: (report: ReportRecord) => void;
+}
+
+function TargetView(props: TargetViewProps) {
+  const { target, issues, scans, fixes, reports } = props;
+
+  return (
+    <>
+      <div className="head-row">
+        <div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={props.onBack}>
+            ← {props.project?.name ?? 'Back'}
+          </button>
+          <h1>{target.name}</h1>
+          <p className="muted mono small">
+            {target.url} · schedule: {target.schedule}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={props.onScan}
+          disabled={props.loading}
+        >
+          {props.loading ? 'Scanning…' : 'Scan now'}
+        </button>
+      </div>
+
+      <section className="panel">
+        <h2>Issues</h2>
+        <div className="row">
+          <label htmlFor="issue-filter">Status</label>
+          <select
+            id="issue-filter"
+            value={props.issueFilter}
+            onChange={(event) => props.onFilterChange(event.target.value as IssueFilter)}
+          >
+            <option value="all">All</option>
+            <option value="open">Open</option>
+            <option value="fixed">Fixed</option>
+            <option value="regressed">Regressed</option>
+          </select>
+        </div>
+
+        {issues.length === 0 ? (
+          <p className="muted">No issues for this filter.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Rule</th>
+                <th>WCAG</th>
+                <th>Severity</th>
+                <th>Status</th>
+                <th>Target</th>
+                <th>Fix</th>
+              </tr>
+            </thead>
+            <tbody>
+              {issues.map((issue) => {
+                const fix = fixes.find((item) => item.issueId === issue.id);
+                return (
+                  <tr key={issue.id}>
+                    <td>
+                      {issue.ruleId}
+                      <div className="muted small">{issue.message}</div>
+                    </td>
+                    <td>{issue.wcag}</td>
+                    <td>
+                      <span className={`badge sev-${issue.severity}`}>{issue.severity}</span>
+                    </td>
+                    <td>
+                      <span className={`badge status-${issue.status}`}>{issue.status}</span>
+                    </td>
+                    <td className="mono small">{issue.target}</td>
+                    <td>
+                      {fix ? (
+                        <span className="muted">
+                          {fix.status}
+                          {fix.prUrl ? (
+                            <>
+                              {' · '}
+                              <a href={fix.prUrl} target="_blank" rel="noreferrer">
+                                PR
+                              </a>
+                            </>
+                          ) : null}
+                        </span>
+                      ) : issue.fixable ? (
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => props.onProposeFix(issue)}
+                        >
+                          Propose fix
+                        </button>
+                      ) : (
+                        <span className="muted">manual</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>Reports</h2>
+        <div className="row">
+          <label htmlFor="report-standard">Standard</label>
+          <select
+            id="report-standard"
+            value={props.reportStandard}
+            onChange={(event) => props.onStandardChange(event.target.value)}
+          >
+            {STANDARDS.map((standard) => (
+              <option key={standard} value={standard}>
+                {standard}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={props.onGenerateReport}
+            disabled={props.loading}
+          >
+            Generate report
+          </button>
+        </div>
+
+        {reports.length === 0 ? (
+          <p className="muted">No reports yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Standard</th>
+                <th>Generated</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody>
+              {reports.map((report) => (
+                <tr key={report.id}>
+                  <td>{report.standard}</td>
+                  <td>{formatDate(report.createdAt)}</td>
+                  <td className="right">
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      onClick={() => props.onViewReport(report)}
+                    >
+                      View
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+
+      <section className="panel">
+        <h2>Scans</h2>
+        {scans.length === 0 ? (
+          <p className="muted">No scans yet.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Issues</th>
+                <th>Started</th>
+                <th>Finished</th>
+              </tr>
+            </thead>
+            <tbody>
+              {scans.map((scan) => (
+                <tr key={scan.id}>
+                  <td>
+                    <span className={`badge status-${scan.status}`}>{scan.status}</span>
+                  </td>
+                  <td>{scan.issueCount}</td>
+                  <td>{formatDate(scan.startedAt)}</td>
+                  <td>{scan.error ? <span className="sev-critical">{scan.error}</span> : formatDate(scan.finishedAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </section>
+    </>
+  );
+}

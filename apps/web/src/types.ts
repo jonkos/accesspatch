@@ -1,0 +1,66 @@
+export interface Project {
+  id: string;
+  name: string;
+  createdAt: string;
+}
+
+export type TargetSchedule = 'manual' | 'daily' | 'weekly';
+
+export interface Target {
+  id: string;
+  projectId: string;
+  name: string;
+  url: string;
+  repoOwner: string | null;
+  repoName: string | null;
+  branch: string | null;
+  schedule: TargetSchedule;
+  createdAt: string;
+}
+
+export interface Scan {
+  id: string;
+  targetId: string;
+  status: string;
+  issueCount: number;
+  error: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
+export interface IssueRecord {
+  id: string;
+  targetId: string;
+  scanId: string;
+  fingerprint: string;
+  ruleId: string;
+  wcag: string;
+  severity: string;
+  message: string;
+  target: string;
+  html: string | null;
+  fixable: boolean;
+  status: string;
+  firstSeenScanId: string;
+  lastSeenScanId: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FixRecord {
+  id: string;
+  issueId: string;
+  ruleId: string;
+  status: string;
+  prUrl: string | null;
+  createdAt: string;
+}
+
+export interface ReportRecord {
+  id: string;
+  projectId: string;
+  targetId: string;
+  standard: string;
+  html: string;
+  createdAt: string;
+}

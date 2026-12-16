@@ -1,0 +1,84 @@
+import type { FixRecord, IssueRecord, Project, ReportRecord, Scan, Target } from './types';
+
+const TOKEN_KEY = 'accesspatch_token';
+
+let token: string | null = localStorage.getItem(TOKEN_KEY);
+
+export class UnauthorizedError extends Error {}
+
+export function getToken(): string | null {
+  return token;
+}
+
+export function setToken(value: string | null): void {
+  const next = value?.trim() ? value.trim() : null;
+  token = next;
+  if (next) localStorage.setItem(TOKEN_KEY, next);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = {
+    ...((init.headers as Record<string, string> | undefined) ?? {}),
+  };
+  if (init.body) headers['content-type'] = 'application/json';
+  if (token) headers.authorization = `Bearer ${token}`;
+
+  const res = await fetch(path, { ...init, headers });
+  if (res.status === 401) throw new UnauthorizedError('Unauthorized');
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error(`Request failed (${res.status}) ${text.slice(0, 200)}`);
+  }
+  if (res.status === 204) return undefined as T;
+  const contentType = res.headers.get('content-type') ?? '';
+  if (contentType.includes('application/json')) return (await res.json()) as T;
+  return (await res.text()) as unknown as T;
+}
+
+export const api = {
+  listProjects: () => request<Project[]>('/api/projects'),
+  createProject: (name: string) =>
+    request<Project>('/api/projects', { method: 'POST', body: JSON.stringify({ name }) }),
+  getProject: (id: string) => request<Project>(`/api/projects/${id}`),
+  deleteProject: (id: string) => request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
+
+  listTargets: (projectId: string) =>
+    request<Target[]>(`/api/projects/${projectId}/targets`),
+  createTarget: (
+    projectId: string,
+    input: { name: string; url: string; schedule?: string },
+  ) =>
+    request<Target>(`/api/projects/${projectId}/targets`, {
+      method: 'POST',
+      body: JSON.stringify(input),
+    }),
+  getTarget: (id: string) => request<Target>(`/api/targets/${id}`),
+  deleteTarget: (id: string) => request<void>(`/api/targets/${id}`, { method: 'DELETE' }),
+
+  scanTarget: (id: string) =>
+    request<{
+      scan: Scan;
+      counts: { created: number; updated: number; fixed: number; regressed: number };
+    }>(`/api/targets/${id}/scan`, { method: 'POST' }),
+  listScans: (targetId: string) => request<Scan[]>(`/api/targets/${targetId}/scans`),
+  listIssues: (targetId: string, status?: string) =>
+    request<IssueRecord[]>(
+      `/api/targets/${targetId}/issues${status ? `?status=${encodeURIComponent(status)}` : ''}`,
+    ),
+
+  createFix: (issueId: string) =>
+    request<FixRecord>(`/api/issues/${issueId}/fix`, { method: 'POST' }),
+  listFixes: (targetId: string) => request<FixRecord[]>(`/api/targets/${targetId}/fixes`),
+  updateFix: (id: string, patch: { status?: string; prUrl?: string | null }) =>
+    request<FixRecord>(`/api/fixes/${id}`, { method: 'PATCH', body: JSON.stringify(patch) }),
+
+  generateReport: (targetId: string, standard: string) =>
+    request<ReportRecord>(`/api/targets/${targetId}/report`, {
+      method: 'POST',
+      body: JSON.stringify({ standard }),
+    }),
+  listReports: (targetId: string) =>
+    request<ReportRecord[]>(`/api/reports?targetId=${encodeURIComponent(targetId)}`),
+  getReport: (id: string) => request<ReportRecord>(`/api/reports/${id}`),
+};

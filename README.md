@@ -43,6 +43,8 @@ AccessPatch does the fixing in your repository:
   WCAG 2.2 AA, EAA / EN 301 549 and ADA
 - **Persistence** (`packages/store`): in-memory or Postgres (`DATABASE_URL`),
   migrations applied at startup
+- **React dashboard** (`apps/web`): projects, targets, issues, fixes and reports;
+  served by the API from `apps/web/dist`
 - Unit tests
 
 ## Quick start
@@ -96,6 +98,7 @@ packages/scanner  Playwright + axe-core URL scanner
 packages/store    persistence: in-memory + Postgres repositories, migrations
 packages/report   WCAG/EAA/ADA HTML compliance report generator
 apps/api          Fastify API, scan runner, scheduler
+apps/web          React + Vite dashboard (served by the API)
 apps/cli          `accesspatch` command line tool
 apps/site         English landing site (static HTML/CSS)
 docs/PLAN.md      build plan and subgoals
