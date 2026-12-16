@@ -1,0 +1,105 @@
+# Deployment guide
+
+AccessPatch ships as four containers:
+
+| Service | Role |
+|---|---|
+| `db` | Postgres 17 (volume `pgdata`) |
+| `api` | Fastify API, migrations on startup, GitHub/WordPress/Shopify/Stripe endpoints |
+| `worker` | Scheduled scans (daily/weekly targets) |
+| `web` | nginx serving the built dashboard and proxying `/api` and `/share` |
+
+## Quick start
+
+```bash
+cat > .env <<'EOF'
+ACCESS_PATCH_TOKEN=replace-with-a-long-random-token
+PUBLIC_URL=https://accesspatch.example.com
+WEB_PORT=8080
+EOF
+docker compose up -d --build
+```
+
+The dashboard is on `http://<host>:8080`. Put a TLS-terminating reverse proxy
+(Caddy, nginx, Traefik, a cloud load balancer) in front of it and set
+`PUBLIC_URL` to the public HTTPS origin — it is used for Stripe checkout
+success/cancel URLs.
+
+Example Caddyfile:
+
+```
+accesspatch.example.com {
+  reverse_proxy 127.0.0.1:8080
+}
+```
+
+## Environment variables
+
+Core: `ACCESS_PATCH_TOKEN` (required for `/api/*` except health and webhooks),
+`PUBLIC_URL`, `WEB_PORT`, `ACCESS_PATCH_RENDER=1` (Playwright + axe-core scans;
+Chromium is included in the API image), `ACCESS_PATCH_SCHEDULER_INTERVAL_MS`.
+
+Integrations (all optional):
+
+- GitHub: `GITHUB_TOKEN` **or** `GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`
+  (newlines may be written as `\n`), `GITHUB_APP_INSTALLATION_ID`;
+  `GITHUB_WEBHOOK_SECRET` for `POST /api/github/webhook`. See
+  [GITHUB_APP.md](GITHUB_APP.md).
+- WordPress: `WORDPRESS_BASE_URL`, `WORDPRESS_USERNAME`,
+  `WORDPRESS_APPLICATION_PASSWORD`.
+- Shopify: `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_ACCESS_TOKEN`,
+  `SHOPIFY_API_VERSION` (default `2024-10`).
+- Stripe billing: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+  `STRIPE_PRICE_PRO`, `STRIPE_PRICE_AGENCY`.
+
+## Webhooks
+
+- **Stripe** → `POST {PUBLIC_URL}/api/stripe/webhook`, events
+  `checkout.session.completed`, `customer.subscription.updated`,
+  `customer.subscription.deleted`. Signing secret goes in
+  `STRIPE_WEBHOOK_SECRET`.
+- **GitHub** → `POST {PUBLIC_URL}/api/github/webhook`, event `push`. Secret
+  goes in `GITHUB_WEBHOOK_SECRET`.
+
+Both endpoints verify signatures and are exempt from the bearer token. The
+Stripe/GitHub payloads are never trusted without a valid signature.
+
+## Plans
+
+| Plan | Targets per project |
+|---|---|
+| `free` | 1 |
+| `pro` | 10 |
+| `agency` | 100 |
+
+Projects start on `free`. `POST /api/projects/:id/checkout` creates a Stripe
+Checkout session; the webhook moves the project to the purchased plan and a
+deleted/unpaid subscription returns it to `free`. Limits are enforced when
+adding a target (HTTP 403).
+
+## Backups and upgrades
+
+```bash
+# backup
+docker compose exec db pg_dump -U accesspatch accesspatch | gzip > accesspatch-$(date +%F).sql.gz
+# restore
+gunzip -c accesspatch-YYYY-MM-DD.sql.gz | docker compose exec -T db psql -U accesspatch accesspatch
+# upgrade
+git pull && docker compose up -d --build
+```
+
+Migrations run automatically on API and worker startup and are recorded in
+`schema_migrations`.
+
+## Security notes
+
+- Never commit `.env` or private keys. Use secrets in your orchestrator.
+- Rotate `ACCESS_PATCH_TOKEN` and integration secrets regularly.
+- Give GitHub tokens/Apps the narrowest permissions: Contents read/write,
+  Pull requests read/write, Metadata read-only.
+- Use WordPress Application Passwords scoped to an editor account and Shopify
+  custom apps with `write_content` only.
+- API and worker are stateless; you can run several workers for the same DB
+  (each target is guarded against overlapping scans in a single process).
+- Nothing is auto-merged: source fixes always land as reviewable pull requests
+  or stored fix records.

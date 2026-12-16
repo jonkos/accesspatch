@@ -154,7 +154,9 @@ Later add-ons: human audit / VPAT pack.
 - **v0.3** — continuous monitoring, compliance reports, white-label share links,
   self-host Docker Compose (done)
 - **v1.0** — agency white-label, more fix types, GitHub App auth and WordPress
-  integration (done); Shopify integration next
+  integration (done)
+- **v1.1** — Shopify integration, plans/limits, Stripe billing, production
+  deployment hardening (done)
 
 ## 11. Non-goals
 

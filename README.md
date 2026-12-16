@@ -52,8 +52,10 @@ AccessPatch does the fixing in your repository:
   public share links (`GET /share/reports/:token`)
 - **GitHub pull-request fixes**: token or GitHub App authentication, push
   webhooks, and an **Open pull request** button in the dashboard
-- **WordPress integration** (`packages/wordpress`): apply fixers to pages through
-  the WordPress REST API (Application Password)
+- **WordPress integration** (`packages/wordpress`) and **Shopify integration**
+  (`packages/shopify`): apply fixers to pages through the CMS REST APIs
+- **Plans and Stripe billing** (`packages/billing`): `free` / `pro` / `agency`
+  target limits, Checkout sessions and webhook-driven plan changes
 - Unit tests
 
 ## Quick start
@@ -95,18 +97,25 @@ DATABASE_URL=postgresql://127.0.0.1/accesspatch_dev \
 ```
 
 Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
-(required for `/api/*` except health when set), `ACCESS_PATCH_RENDER=1` (use
+(required for `/api/*` except health and webhooks when set), `PUBLIC_URL`
+(used for Stripe checkout redirect URLs), `ACCESS_PATCH_RENDER=1` (use
 Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
 scheduler), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
 pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
 `GITHUB_APP_INSTALLATION_ID` (GitHub App), `GITHUB_WEBHOOK_SECRET` (verifies
-`POST /api/github/webhook`), and `WORDPRESS_BASE_URL` + `WORDPRESS_USERNAME` +
-`WORDPRESS_APPLICATION_PASSWORD` (WordPress REST integration).
+`POST /api/github/webhook`), `WORDPRESS_BASE_URL` + `WORDPRESS_USERNAME` +
+`WORDPRESS_APPLICATION_PASSWORD` (WordPress REST), `SHOPIFY_STORE_DOMAIN` +
+`SHOPIFY_ADMIN_ACCESS_TOKEN` (+ optional `SHOPIFY_API_VERSION`), and
+`STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` + `STRIPE_PRICE_PRO` +
+`STRIPE_PRICE_AGENCY` (billing).
 
 `POST /api/targets/:id/pull-request` opens a pull request with the available
 source fixes for a target that has `repoOwner` and `repoName` set. GitHub push
-webhooks re-scan matching targets. `POST /api/targets/:id/wordpress/apply`
-applies the fixers to WordPress pages through the REST API.
+webhooks re-scan matching targets. `POST /api/targets/:id/wordpress/apply` and
+`POST /api/targets/:id/shopify/apply` apply fixers through the CMS REST APIs.
+`POST /api/projects/:id/checkout` starts a Stripe Checkout session;
+`POST /api/stripe/webhook` verifies the signature and updates the project plan.
+See [docs/DEPLOY.md](docs/DEPLOY.md) for production deployment.
 
 ## Self-host with Docker Compose
 
@@ -124,8 +133,9 @@ Then open http://localhost:8080 and enter `ACCESS_PATCH_TOKEN` in the dashboard.
 | `web` | nginx serving the dashboard on port 8080, proxying `/api` and `/share` |
 
 The API image includes Chromium, so `ACCESS_PATCH_RENDER=1` works out of the
-box. Optional `GITHUB_TOKEN` and `GITHUB_WEBHOOK_SECRET` enable pull-request
-fixes and webhooks. Data persists in the `pgdata` volume.
+box. Optional integration secrets enable pull-request fixes, CMS fixes, webhooks
+and Stripe billing. Data persists in the `pgdata` volume. See
+[docs/DEPLOY.md](docs/DEPLOY.md) for TLS, webhooks, backups and upgrades.
 
 ## Repo layout
 
@@ -136,6 +146,8 @@ packages/store    persistence: in-memory + Postgres repositories, migrations
 packages/report   WCAG/EAA/ADA HTML compliance report generator
 packages/github   GitHub REST client, PR-based fixes, webhook verification
 packages/wordpress WordPress REST client and page fixer
+packages/shopify   Shopify Admin REST client and page fixer
+packages/billing   plan limits, Stripe Checkout and webhook handling
 apps/api          Fastify API, scan runner, scheduler
 apps/web          React + Vite dashboard (served by the API)
 apps/cli          `accesspatch` command line tool
@@ -152,7 +164,9 @@ docs/SPEC.md      product and MVP specification
 - **v0.3** — continuous monitoring, compliance reports, white-label share
   links, self-host Docker Compose (done)
 - **v1.0** — agency white-label, more fix types, GitHub App auth and WordPress
-  integration (done); Shopify integration next
+  integration (done)
+- **v1.1** — Shopify integration, plans/limits, Stripe billing, production
+  deployment hardening (done)
 
 ## License
 

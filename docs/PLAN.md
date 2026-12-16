@@ -40,6 +40,6 @@ hosted SaaS-ready).
 2. [x] Plans and limits: project plan field, migration, enforcement
 3. [x] Stripe billing: checkout session + webhook plan updates
 4. [x] Dashboard: plan display + upgrade button
-5. [ ] Production hardening: compose healthchecks, deploy docs, docker build
+5. [x] Production hardening: compose healthchecks, deploy docs, docker build
        in CI
-6. [ ] Docs/site update, final build/tests/CI
+6. [x] Docs/site update, final build/tests/CI
