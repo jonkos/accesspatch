@@ -1,6 +1,8 @@
 export interface Project {
   id: string;
   name: string;
+  brandName: string | null;
+  brandColor: string | null;
   createdAt: string;
 }
 
@@ -62,5 +64,6 @@ export interface ReportRecord {
   targetId: string;
   standard: string;
   html: string;
+  shareToken: string | null;
   createdAt: string;
 }

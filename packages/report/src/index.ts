@@ -7,6 +7,8 @@ export interface ReportInput {
   standard: string;
   generatedAt: string;
   issues: IssueRecord[];
+  brandName?: string | null;
+  brandColor?: string | null;
 }
 
 export interface IssueSummary {
@@ -40,6 +42,9 @@ export function summarizeIssues(issues: IssueRecord[]): IssueSummary {
  */
 export function generateReport(input: ReportInput): string {
   const summary = summarizeIssues(input.issues);
+  const brandColor = /^#[0-9a-fA-F]{3,8}$/.test(input.brandColor ?? '')
+    ? (input.brandColor as string)
+    : '#4f46e5';
 
   const rows = input.issues
     .map(
@@ -60,8 +65,10 @@ export function generateReport(input: ReportInput): string {
   <meta charset="utf-8" />
   <title>Accessibility report — ${esc(input.targetName)}</title>
   <style>
+    :root { --brand: ${brandColor}; }
     body { font-family: system-ui, sans-serif; color: #0f172a; margin: 40px; line-height: 1.5; }
     h1 { margin-bottom: 4px; }
+    .brand { color: var(--brand); font-weight: 600; margin: 0 0 10px; }
     .meta { color: #475569; margin-bottom: 24px; }
     .summary { display: flex; gap: 24px; flex-wrap: wrap; margin: 24px 0; }
     .stat { border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; min-width: 120px; }
@@ -78,6 +85,7 @@ export function generateReport(input: ReportInput): string {
 </head>
 <body>
   <h1>Accessibility report</h1>
+  ${input.brandName ? `<div class="brand">Prepared by ${esc(input.brandName)}</div>` : ''}
   <div class="meta">
     Project: ${esc(input.projectName)}<br />
     Target: ${esc(input.targetName)} (${esc(input.targetUrl)})<br />

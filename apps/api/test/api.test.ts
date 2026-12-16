@@ -119,6 +119,54 @@ describe('API', () => {
     expect(view.body).toContain('image-alt');
   });
 
+  it('supports project branding and public report share links', async () => {
+    const auth = { authorization: 'Bearer secret' };
+
+    const projectRes = await app.inject({
+      method: 'POST',
+      url: '/api/projects',
+      headers: auth,
+      payload: { name: 'Branded' },
+    });
+    const project = projectRes.json();
+
+    const patchRes = await app.inject({
+      method: 'PATCH',
+      url: `/api/projects/${project.id}`,
+      headers: auth,
+      payload: { brandName: 'Acme Agency', brandColor: '#112233' },
+    });
+    expect(patchRes.statusCode).toBe(200);
+    expect(patchRes.json().brandName).toBe('Acme Agency');
+
+    const target = await repo.createTarget({
+      projectId: project.id,
+      name: 'Main',
+      url: baseUrl,
+    });
+
+    const reportRes = await app.inject({
+      method: 'POST',
+      url: `/api/targets/${target.id}/report`,
+      headers: auth,
+      payload: { standard: 'WCAG 2.2 AA' },
+    });
+    expect(reportRes.statusCode).toBe(201);
+    const report = reportRes.json();
+    expect(report.shareToken).toBeTruthy();
+
+    const shared = await app.inject({
+      method: 'GET',
+      url: `/share/reports/${report.shareToken}`,
+    });
+    expect(shared.statusCode).toBe(200);
+    expect(shared.body).toContain('Prepared by Acme Agency');
+    expect(shared.body).toContain('--brand: #112233');
+
+    const missing = await app.inject({ method: 'GET', url: '/share/reports/nope' });
+    expect(missing.statusCode).toBe(404);
+  });
+
   it('scans due targets via the scheduler and skips manual or recent ones', async () => {
     const project = await repo.createProject('Sched');
     const due = await repo.createTarget({

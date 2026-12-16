@@ -80,13 +80,21 @@ const langIssue: Issue = {
     });
     expect(opened?.status).toBe('pr_opened');
 
+    const branded = await repo.updateProject(project.id, {
+      brandName: 'Acme Agency',
+      brandColor: '#112233',
+    });
+    expect(branded?.brandName).toBe('Acme Agency');
+
     const report = await repo.createReport({
       projectId: project.id,
       targetId: target.id,
       standard: 'WCAG 2.2 AA',
       html: '<h1>Report</h1>',
+      shareToken: 'pgshare123',
     });
     expect((await repo.getReport(report.id))?.html).toContain('Report');
+    expect((await repo.getReportByShareToken('pgshare123'))?.id).toBe(report.id);
 
     await repo.deleteProject(project.id);
     expect(await repo.listTargets(project.id)).toEqual([]);

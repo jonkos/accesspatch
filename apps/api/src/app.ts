@@ -1,4 +1,5 @@
 import Fastify, { type FastifyInstance, type FastifyReply } from 'fastify';
+import { randomUUID } from 'node:crypto';
 import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { existsSync } from 'node:fs';
@@ -26,6 +27,12 @@ export interface AppOptions {
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
+
+const projectPatchSchema = z.object({
+  name: z.string().min(1).optional(),
+  brandName: z.string().min(1).nullable().optional(),
+  brandColor: z.string().min(1).nullable().optional(),
+});
 
 const targetSchema = z.object({
   name: z.string().min(1),
@@ -106,6 +113,17 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     if (!project) return reply.code(404).send({ error: 'Project not found' });
     return project;
   });
+
+  app.patch<{ Params: { id: string }; Body: unknown }>(
+    '/api/projects/:id',
+    async (request, reply) => {
+      const parsed = projectPatchSchema.safeParse(request.body);
+      if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+      const project = await repo.updateProject(request.params.id, parsed.data);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      return project;
+    },
+  );
 
   app.delete<{ Params: { id: string } }>('/api/projects/:id', async (request, reply) => {
     const removed = await repo.deleteProject(request.params.id);
@@ -227,12 +245,15 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         standard,
         generatedAt: new Date().toISOString(),
         issues,
+        brandName: project?.brandName ?? null,
+        brandColor: project?.brandColor ?? null,
       });
       const report = await repo.createReport({
         projectId: target.projectId,
         targetId: target.id,
         standard,
         html,
+        shareToken: randomUUID().replace(/-/g, ''),
       });
       return reply.code(201).send(report);
     },
@@ -288,6 +309,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
   app.get<{ Params: { id: string } }>('/api/reports/:id/view', async (request, reply) => {
     const report = await repo.getReport(request.params.id);
+    if (!report) return reply.code(404).send({ error: 'Report not found' });
+    return reply.type('text/html').send(report.html);
+  });
+
+  // Public, shareable report link (no API token required).
+  app.get<{ Params: { token: string } }>('/share/reports/:token', async (request, reply) => {
+    const report = await repo.getReportByShareToken(request.params.token);
     if (!report) return reply.code(404).send({ error: 'Report not found' });
     return reply.type('text/html').send(report.html);
   });

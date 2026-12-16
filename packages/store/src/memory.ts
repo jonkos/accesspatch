@@ -40,9 +40,26 @@ export class InMemoryRepository implements Repository {
   }
 
   async createProject(name: string): Promise<Project> {
-    const project: Project = { id: randomUUID(), name, createdAt: now() };
+    const project: Project = {
+      id: randomUUID(),
+      name,
+      brandName: null,
+      brandColor: null,
+      createdAt: now(),
+    };
     this.projects.set(project.id, project);
     return project;
+  }
+
+  async updateProject(
+    id: string,
+    patch: Partial<Pick<Project, 'name' | 'brandName' | 'brandColor'>>,
+  ): Promise<Project | null> {
+    const existing = this.projects.get(id);
+    if (!existing) return null;
+    const next: Project = { ...existing, ...patch };
+    this.projects.set(id, next);
+    return next;
   }
 
   async deleteProject(id: string): Promise<boolean> {
@@ -235,14 +252,30 @@ export class InMemoryRepository implements Repository {
     targetId: string;
     standard: string;
     html: string;
+    shareToken?: string | null;
   }): Promise<ReportRecord> {
-    const report: ReportRecord = { id: randomUUID(), ...input, createdAt: now() };
+    const report: ReportRecord = {
+      id: randomUUID(),
+      projectId: input.projectId,
+      targetId: input.targetId,
+      standard: input.standard,
+      html: input.html,
+      shareToken: input.shareToken ?? null,
+      createdAt: now(),
+    };
     this.reports.set(report.id, report);
     return report;
   }
 
   async getReport(id: string): Promise<ReportRecord | null> {
     return this.reports.get(id) ?? null;
+  }
+
+  async getReportByShareToken(shareToken: string): Promise<ReportRecord | null> {
+    for (const report of this.reports.values()) {
+      if (report.shareToken === shareToken) return report;
+    }
+    return null;
   }
 
   async listReports(targetId?: string): Promise<ReportRecord[]> {

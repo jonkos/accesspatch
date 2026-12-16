@@ -71,6 +71,13 @@ describe('InMemoryRepository', () => {
   it('stores fixes and reports and cascades deletes', async () => {
     const repo = new InMemoryRepository();
     const project = await repo.createProject('Acme');
+    expect(project.brandName).toBeNull();
+    const branded = await repo.updateProject(project.id, {
+      brandName: 'Acme Agency',
+      brandColor: '#112233',
+    });
+    expect(branded?.brandName).toBe('Acme Agency');
+
     const target = await repo.createTarget({
       projectId: project.id,
       name: 'Main site',
@@ -94,8 +101,10 @@ describe('InMemoryRepository', () => {
       targetId: target.id,
       standard: 'WCAG 2.2 AA',
       html: '<h1>Report</h1>',
+      shareToken: 'share123',
     });
     expect((await repo.getReport(report.id))?.html).toContain('Report');
+    expect((await repo.getReportByShareToken('share123'))?.id).toBe(report.id);
 
     await repo.deleteTarget(target.id);
     expect(await repo.getTarget(target.id)).toBeNull();

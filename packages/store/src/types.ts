@@ -8,6 +8,8 @@ export type FixStatus = 'proposed' | 'pr_opened' | 'merged' | 'rejected';
 export interface Project {
   id: string;
   name: string;
+  brandName: string | null;
+  brandColor: string | null;
   createdAt: string;
 }
 
@@ -77,6 +79,7 @@ export interface ReportRecord {
   targetId: string;
   standard: string;
   html: string;
+  shareToken: string | null;
   createdAt: string;
 }
 
@@ -91,6 +94,10 @@ export interface Repository {
   listProjects(): Promise<Project[]>;
   getProject(id: string): Promise<Project | null>;
   createProject(name: string): Promise<Project>;
+  updateProject(
+    id: string,
+    patch: Partial<Pick<Project, 'name' | 'brandName' | 'brandColor'>>,
+  ): Promise<Project | null>;
   deleteProject(id: string): Promise<boolean>;
 
   listTargets(projectId?: string): Promise<Target[]>;
@@ -135,7 +142,9 @@ export interface Repository {
     targetId: string;
     standard: string;
     html: string;
+    shareToken?: string | null;
   }): Promise<ReportRecord>;
   getReport(id: string): Promise<ReportRecord | null>;
+  getReportByShareToken(shareToken: string): Promise<ReportRecord | null>;
   listReports(targetId?: string): Promise<ReportRecord[]>;
 }

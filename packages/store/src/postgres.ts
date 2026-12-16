@@ -22,7 +22,13 @@ function iso(value: unknown): string {
 }
 
 function mapProject(row: Row): Project {
-  return { id: row.id, name: row.name, createdAt: iso(row.created_at) };
+  return {
+    id: row.id,
+    name: row.name,
+    brandName: row.brand_name ?? null,
+    brandColor: row.brand_color ?? null,
+    createdAt: iso(row.created_at),
+  };
 }
 
 function mapTarget(row: Row): Target {
@@ -90,6 +96,7 @@ function mapReport(row: Row): ReportRecord {
     targetId: row.target_id,
     standard: row.standard,
     html: row.html,
+    shareToken: row.share_token ?? null,
     createdAt: iso(row.created_at),
   };
 }
@@ -110,6 +117,20 @@ export class PostgresRepository implements Repository {
   async createProject(name: string): Promise<Project> {
     const res = await this.pool.query('insert into projects (name) values ($1) returning *', [name]);
     return mapProject(res.rows[0]);
+  }
+
+  async updateProject(
+    id: string,
+    patch: Partial<Pick<Project, 'name' | 'brandName' | 'brandColor'>>,
+  ): Promise<Project | null> {
+    const existing = await this.getProject(id);
+    if (!existing) return null;
+    const next: Project = { ...existing, ...patch };
+    await this.pool.query(
+      'update projects set name = $2, brand_name = $3, brand_color = $4 where id = $1',
+      [id, next.name, next.brandName, next.brandColor],
+    );
+    return next;
   }
 
   async deleteProject(id: string): Promise<boolean> {
@@ -324,16 +345,23 @@ export class PostgresRepository implements Repository {
     targetId: string;
     standard: string;
     html: string;
+    shareToken?: string | null;
   }): Promise<ReportRecord> {
     const res = await this.pool.query(
-      `insert into reports (project_id, target_id, standard, html) values ($1, $2, $3, $4) returning *`,
-      [input.projectId, input.targetId, input.standard, input.html],
+      `insert into reports (project_id, target_id, standard, html, share_token)
+       values ($1, $2, $3, $4, $5) returning *`,
+      [input.projectId, input.targetId, input.standard, input.html, input.shareToken ?? null],
     );
     return mapReport(res.rows[0]);
   }
 
   async getReport(id: string): Promise<ReportRecord | null> {
     const res = await this.pool.query('select * from reports where id = $1', [id]);
+    return res.rows[0] ? mapReport(res.rows[0]) : null;
+  }
+
+  async getReportByShareToken(shareToken: string): Promise<ReportRecord | null> {
+    const res = await this.pool.query('select * from reports where share_token = $1', [shareToken]);
     return res.rows[0] ? mapReport(res.rows[0]) : null;
   }
 

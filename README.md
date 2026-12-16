@@ -45,6 +45,8 @@ AccessPatch does the fixing in your repository:
   migrations applied at startup
 - **React dashboard** (`apps/web`): projects, targets, issues, fixes and reports;
   served by the API from `apps/web/dist`
+- **Agency white-label**: per-project brand name and color on reports, plus
+  public share links (`GET /share/reports/:token`)
 - Unit tests
 
 ## Quick start

@@ -68,4 +68,31 @@ describe('generateReport', () => {
     expect(html).not.toContain('<script>alert(1)</script>');
     expect(html).toContain('&lt;script&gt;');
   });
+
+  it('includes white-label branding and rejects invalid brand colors', () => {
+    const html = generateReport({
+      projectName: 'Acme',
+      targetName: 'Main site',
+      targetUrl: 'https://example.com',
+      standard: 'WCAG 2.2 AA',
+      generatedAt: '2026-01-02T00:00:00.000Z',
+      issues: [],
+      brandName: 'Acme Agency',
+      brandColor: '#112233',
+    });
+    expect(html).toContain('Prepared by Acme Agency');
+    expect(html).toContain('--brand: #112233');
+
+    const fallback = generateReport({
+      projectName: 'Acme',
+      targetName: 'Main site',
+      targetUrl: 'https://example.com',
+      standard: 'WCAG 2.2 AA',
+      generatedAt: '2026-01-02T00:00:00.000Z',
+      issues: [],
+      brandColor: 'red; background: black',
+    });
+    expect(fallback).toContain('--brand: #4f46e5');
+    expect(fallback).not.toContain('background: black');
+  });
 });

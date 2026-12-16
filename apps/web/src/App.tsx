@@ -26,6 +26,8 @@ export default function App() {
   const [reportStandard, setReportStandard] = useState(STANDARDS[0]);
 
   const [newProjectName, setNewProjectName] = useState('');
+  const [brandNameInput, setBrandNameInput] = useState('');
+  const [brandColorInput, setBrandColorInput] = useState('');
   const [newTargetName, setNewTargetName] = useState('');
   const [newTargetUrl, setNewTargetUrl] = useState('');
   const [newTargetSchedule, setNewTargetSchedule] = useState<Target['schedule']>('manual');
@@ -84,6 +86,8 @@ export default function App() {
       setProject(next);
       setTarget(null);
       setNotice(null);
+      setBrandNameInput(next.brandName ?? '');
+      setBrandColorInput(next.brandColor ?? '');
       setTargets(await api.listTargets(next.id));
     });
   }
@@ -134,12 +138,38 @@ export default function App() {
   }
 
   function handleViewReport(report: ReportRecord): void {
+    if (report.shareToken) {
+      window.open(`/share/reports/${report.shareToken}`, '_blank', 'noopener');
+      return;
+    }
     void guard(async () => {
       const full = await api.getReport(report.id);
       const blob = new Blob([full.html], { type: 'text/html' });
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener');
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    });
+  }
+
+  function handleShareReport(report: ReportRecord): void {
+    if (!report.shareToken) return;
+    const url = `${window.location.origin}/share/reports/${report.shareToken}`;
+    if (navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(url).catch(() => undefined);
+    }
+    setNotice(`Share link: ${url}`);
+  }
+
+  function handleSaveBranding(event: FormEvent): void {
+    event.preventDefault();
+    if (!project) return;
+    void guard(async () => {
+      const updated = await api.updateProject(project.id, {
+        brandName: brandNameInput.trim() || null,
+        brandColor: brandColorInput.trim() || null,
+      });
+      setProject(updated);
+      setNotice('Project branding saved.');
     });
   }
 
@@ -309,6 +339,7 @@ export default function App() {
             onProposeFix={handleProposeFix}
             onGenerateReport={handleGenerateReport}
             onViewReport={handleViewReport}
+            onShareReport={handleShareReport}
           />
         ) : project ? (
           <>
@@ -405,6 +436,33 @@ export default function App() {
                 </div>
               </form>
             </section>
+
+            <section className="panel">
+              <h2>Branding (white-label)</h2>
+              <p className="muted small">Shown on client-facing reports.</p>
+              <form onSubmit={handleSaveBranding} className="form-grid">
+                <label htmlFor="brand-name">Brand name</label>
+                <input
+                  id="brand-name"
+                  value={brandNameInput}
+                  onChange={(event) => setBrandNameInput(event.target.value)}
+                  placeholder="Your agency"
+                />
+                <label htmlFor="brand-color">Brand color</label>
+                <input
+                  id="brand-color"
+                  value={brandColorInput}
+                  onChange={(event) => setBrandColorInput(event.target.value)}
+                  placeholder="#4f46e5"
+                />
+                <div />
+                <div>
+                  <button type="submit" className="btn btn-primary">
+                    Save branding
+                  </button>
+                </div>
+              </form>
+            </section>
           </>
         ) : (
           <>
@@ -494,6 +552,7 @@ interface TargetViewProps {
   onProposeFix: (issue: IssueRecord) => void;
   onGenerateReport: () => void;
   onViewReport: (report: ReportRecord) => void;
+  onShareReport: (report: ReportRecord) => void;
 }
 
 function TargetView(props: TargetViewProps) {
@@ -643,6 +702,15 @@ function TargetView(props: TargetViewProps) {
                   <td>{report.standard}</td>
                   <td>{formatDate(report.createdAt)}</td>
                   <td className="right">
+                    {report.shareToken && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => props.onShareReport(report)}
+                      >
+                        Share link
+                      </button>
+                    )}{' '}
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
