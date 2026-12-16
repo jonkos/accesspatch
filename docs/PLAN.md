@@ -118,3 +118,11 @@ hosted SaaS-ready).
 3. [x] Worker/API scheduler wiring, Docker Compose mail env for worker
 4. [x] Dashboard: digest frequency form, send-now button, last-sent display + e2e
 5. [x] Docs/site update, final build/tests/CI
+
+## v1.11 — more rules/fixers and Ghost + Drupal
+
+1. [x] Core rules/fixers: `meta-viewport` and `input-image-alt` + tests
+2. [x] `packages/ghost`: Ghost Admin API JWT client, page fixer + tests
+3. [x] `packages/drupal`: Drupal JSON:API client, node fixer + tests
+4. [x] API: ghost/drupal apply endpoints, env wiring, audit events + tests
+5. [x] Dashboard apply buttons, docs/site update, final build/tests/CI

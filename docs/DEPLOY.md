@@ -76,6 +76,11 @@ Integrations (all optional):
   `WORDPRESS_APPLICATION_PASSWORD`.
 - Shopify: `SHOPIFY_STORE_DOMAIN`, `SHOPIFY_ADMIN_ACCESS_TOKEN`,
   `SHOPIFY_API_VERSION` (default `2024-10`).
+- Ghost: `GHOST_ADMIN_URL` and `GHOST_ADMIN_API_KEY` (Admin API key in
+  `id:secret` format; the integration signs short-lived HS256 admin JWTs).
+- Drupal: `DRUPAL_BASE_URL` plus `DRUPAL_ACCESS_TOKEN` or
+  `DRUPAL_USERNAME` + `DRUPAL_PASSWORD` (Basic auth); optional
+  `DRUPAL_NODE_TYPE` (default `page`). Uses the JSON:API `body.value`/`format`.
 - Stripe billing: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
   `STRIPE_PRICE_PRO`, `STRIPE_PRICE_AGENCY`.
 

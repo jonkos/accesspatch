@@ -112,7 +112,7 @@ optional `metadata` and `createdAt`. Actions include `project.created`,
 `project.updated`, `member.added/updated/removed`, `invite.created/revoked/accepted`,
 `target.created/updated/deleted`, `scan.completed/failed`, `fix.created/updated`,
 `report.created`, `pull_request.opened`, `wordpress.applied`, `shopify.applied`,
-`plan.changed` and `digest.sent`. Rows are returned newest first, support `limit`/`offset` paging
+`ghost.applied`, `drupal.applied`, `plan.changed` and `digest.sent`. Rows are returned newest first, support `limit`/`offset` paging
 and are removed when the project is deleted. Most recent events are also shown
 in the dashboard **Recent activity** panel.
 
@@ -134,6 +134,8 @@ in the dashboard **Recent activity** panel.
 | POST | `/api/targets/:id/pull-request` | — | opens a GitHub PR |
 | POST | `/api/targets/:id/wordpress/apply` | — | applies fixes via WordPress REST |
 | POST | `/api/targets/:id/shopify/apply` | — | applies fixes via Shopify Admin REST |
+| POST | `/api/targets/:id/ghost/apply` | — | applies fixes via Ghost Admin API |
+| POST | `/api/targets/:id/drupal/apply` | — | applies fixes via Drupal JSON:API (node pages) |
 
 `schedule` is one of `manual`, `daily`, `weekly`.
 

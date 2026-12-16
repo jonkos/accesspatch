@@ -177,6 +177,8 @@ Later add-ons: human audit / VPAT pack.
   links, invite/revoke/accept API, dashboard invite and accept flow (done)
 - **v1.10** — email digests: opt-in daily/weekly project summaries of new,
   fixed and regressed issues, manual send, worker scheduling (done)
+- **v1.11** — `meta-viewport` and `input-image-alt` rules/fixers, Ghost Admin
+  API and Drupal JSON:API integrations (done)
 
 ## 11. Non-goals
 

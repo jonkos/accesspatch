@@ -28,7 +28,8 @@ AccessPatch does the fixing in your repository:
 
 - Rule engine with WCAG rules: `html-has-lang`, `document-title`, `image-alt`,
   `link-name`, `button-name`, `form-label`, `iframe-title`, `th-scope`, `skip-link`,
-  `positive-tabindex`, `empty-heading`, `heading-order`
+  `positive-tabindex`, `empty-heading`, `heading-order`, `meta-viewport`,
+  `input-image-alt`
 - **Playwright + axe-core URL scanner** (`packages/scanner`): renders pages in
   headless Chromium and runs axe-core, mapped to WCAG issues
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
@@ -36,7 +37,9 @@ AccessPatch does the fixing in your repository:
   `fixDocumentTitle` adds or fills `<title>`; `fixIframeTitle` adds iframe titles;
   `fixFormLabel` adds `aria-label` from placeholders; `fixTableHeaderScope` adds
   `scope` to `<th>`; `fixSkipLink` inserts a skip link; `fixPositiveTabindex`
-  resets positive `tabindex` to 0; `fixHtml` applies all fixers
+  resets positive `tabindex` to 0; `fixMetaViewport` removes zoom-blocking
+  viewport directives; `fixInputImageAlt` labels image inputs; `fixHtml` applies
+  all fixers
 - `accesspatch scan <url|file> [--render] [--json]` CLI
 - `accesspatch fix <file|dir> [--write]` CLI
 - **English landing site** in `apps/site` (deployed to GitHub Pages)
@@ -70,8 +73,10 @@ AccessPatch does the fixing in your repository:
   `GET /api/projects/:id/audit`
 - **GitHub pull-request fixes**: token or GitHub App authentication, push
   webhooks, and an **Open pull request** button in the dashboard
-- **WordPress integration** (`packages/wordpress`) and **Shopify integration**
-  (`packages/shopify`): apply fixers to pages through the CMS REST APIs
+- **WordPress integration** (`packages/wordpress`), **Shopify integration**
+  (`packages/shopify`), **Ghost integration** (`packages/ghost`) and **Drupal
+  integration** (`packages/drupal`): apply fixers to pages through the CMS APIs
+  (WordPress/Shopify REST, Ghost Admin API, Drupal JSON:API)
 - **Plans and Stripe billing** (`packages/billing`): `free` / `pro` / `agency`
   target limits, schedule permissions and daily scan quotas, Checkout and
   Billing Portal sessions, webhook-driven plan changes
@@ -127,7 +132,10 @@ pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
 `GITHUB_APP_INSTALLATION_ID` (GitHub App), `GITHUB_WEBHOOK_SECRET` (verifies
 `POST /api/github/webhook`), `WORDPRESS_BASE_URL` + `WORDPRESS_USERNAME` +
 `WORDPRESS_APPLICATION_PASSWORD` (WordPress REST), `SHOPIFY_STORE_DOMAIN` +
-`SHOPIFY_ADMIN_ACCESS_TOKEN` (+ optional `SHOPIFY_API_VERSION`), and
+`SHOPIFY_ADMIN_ACCESS_TOKEN` (+ optional `SHOPIFY_API_VERSION`),
+`GHOST_ADMIN_URL` + `GHOST_ADMIN_API_KEY` (Ghost Admin API key in `id:secret`
+format), `DRUPAL_BASE_URL` + (`DRUPAL_ACCESS_TOKEN` or `DRUPAL_USERNAME` +
+`DRUPAL_PASSWORD`) (+ optional `DRUPAL_NODE_TYPE`, default `page`), and
 `STRIPE_SECRET_KEY` + `STRIPE_WEBHOOK_SECRET` + `STRIPE_PRICE_PRO` +
 `STRIPE_PRICE_AGENCY` (billing), and `MAIL_FROM` + `RESEND_API_KEY` **or**
 `SMTP_HOST` / `SMTP_PORT` / `SMTP_SECURE` / `SMTP_USER` / `SMTP_PASS` for
@@ -182,6 +190,8 @@ packages/report   WCAG/EAA/ADA HTML compliance report generator
 packages/github   GitHub REST client, PR-based fixes, webhook verification
 packages/wordpress WordPress REST client and page fixer
 packages/shopify   Shopify Admin REST client and page fixer
+packages/ghost     Ghost Admin API client and page fixer
+packages/drupal    Drupal JSON:API client and page fixer
 packages/billing   plan limits, Stripe Checkout and webhook handling
 apps/api          Fastify API, scan runner, scheduler
 apps/web          React + Vite dashboard (served by the API)
@@ -223,6 +233,8 @@ docs/GITHUB_APP.md GitHub App setup
   invite/revoke/accept API and dashboard flow, mail delivery (done)
 - **v1.10** — email digests: per-project daily/weekly summaries of new, fixed
   and regressed issues, opt-in settings, manual send and worker scheduling (done)
+- **v1.11** — more rules/fixers (`meta-viewport`, `input-image-alt`), Ghost
+  Admin API and Drupal JSON:API integrations (done)
 
 ## License
 
