@@ -1,3 +1,19 @@
+@font-face {
+  font-family: "Fraunces";
+  font-style: normal;
+  font-weight: 500 800;
+  font-display: swap;
+  src: url("/fonts/fraunces-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/instrument-sans-latin.woff2") format("woff2");
+}
+
 :root {
   --bg: #fbf8f2;
   --panel: #fffdf8;
@@ -14,6 +30,8 @@
   --ok: #2f6b4f;
   --radius: 7px;
   --shadow: 0 22px 44px -38px rgba(72, 52, 34, 0.5);
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
 * {
@@ -22,7 +40,7 @@
 
 body {
   margin: 0;
-  font-family: "Archivo", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   color: var(--text);
   background: var(--bg);
   line-height: 1.5;
@@ -42,20 +60,20 @@ a {
 
 h1,
 h2 {
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  font-family: var(--font-display);
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  font-weight: 600;
 }
 
 h1 {
   margin: 4px 0 4px;
-  font-size: 1.9rem;
-  font-weight: 800;
+  font-size: 2.2rem;
 }
 
 h2 {
   margin: 0 0 14px;
-  font-size: 1.15rem;
-  font-weight: 700;
+  font-size: 1.25rem;
 }
 
 h3 {
@@ -93,16 +111,27 @@ code {
 .brand {
   display: inline-flex;
   align-items: center;
+  gap: 10px;
   padding: 3px;
   border: 0;
   background: none;
+  color: var(--text);
   cursor: pointer;
+  text-decoration: none;
 }
 
 .brand-logo {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   display: block;
+}
+
+.brand-name {
+  font-family: var(--font-display);
+  font-size: 1.22rem;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .topbar-actions {
@@ -564,6 +593,7 @@ tr:last-child td {
 
 .scan-head h1 {
   max-width: 22ch;
+  font-size: clamp(2.2rem, 5vw, 3.1rem);
 }
 
 .scan-form {
@@ -616,7 +646,9 @@ tr:last-child td {
 
 .scan-url {
   margin: 0 0 4px;
+  font-family: var(--font-sans);
   font-size: 1.25rem;
+  font-weight: 700;
   word-break: break-word;
 }
 
@@ -631,8 +663,9 @@ tr:last-child td {
 }
 
 .stat-num {
-  font-size: 2rem;
-  font-weight: 800;
+  font-family: var(--font-display);
+  font-size: 2.15rem;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -0.03em;
   color: var(--accent-dark);
