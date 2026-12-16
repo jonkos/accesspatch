@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { createPool, createRepository, runMigrations } from '@accesspatch/store';
 import { createGitHubAppClient } from '@accesspatch/github';
 import { createWordPressClient } from '@accesspatch/wordpress';
+import { createShopifyClient } from '@accesspatch/shopify';
 import { buildApp } from './app.js';
 import { Scheduler } from './scheduler.js';
 
@@ -41,6 +42,17 @@ async function main(): Promise<void> {
         })
       : undefined;
 
+  const shopifyDomain = process.env.SHOPIFY_STORE_DOMAIN;
+  const shopifyToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN;
+  const shopifyClient =
+    shopifyDomain && shopifyToken
+      ? createShopifyClient({
+          storeDomain: shopifyDomain,
+          adminAccessToken: shopifyToken,
+          apiVersion: process.env.SHOPIFY_API_VERSION,
+        })
+      : undefined;
+
   const app = await buildApp({
     repo,
     token: process.env.ACCESS_PATCH_TOKEN,
@@ -51,6 +63,7 @@ async function main(): Promise<void> {
     githubClient,
     githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
     wordpressClient,
+    shopifyClient,
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;

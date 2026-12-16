@@ -33,3 +33,13 @@ hosted SaaS-ready).
 3. [x] WordPress REST integration to apply fixes to pages/posts
 4. [x] Dashboard: repo fields on targets + Open pull request button
 5. [x] Docs/site update, final build/tests/CI
+
+## v1.1 — Shopify, billing and production hardening
+
+1. [x] Shopify REST integration for store pages
+2. [ ] Plans and limits: project plan field, migration, enforcement
+3. [ ] Stripe billing: checkout session + webhook plan updates
+4. [ ] Dashboard: plan display + upgrade button
+5. [ ] Production hardening: compose healthchecks, deploy docs, docker build
+       in CI
+6. [ ] Docs/site update, final build/tests/CI

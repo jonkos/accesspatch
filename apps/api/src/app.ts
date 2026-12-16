@@ -17,6 +17,10 @@ import {
   applyFixesToWordPress,
   type WordPressClient,
 } from '@accesspatch/wordpress';
+import {
+  applyFixesToShopify,
+  type ShopifyClient,
+} from '@accesspatch/shopify';
 import { runScan } from './runner.js';
 
 export interface AppOptions {
@@ -29,6 +33,7 @@ export interface AppOptions {
   githubClient?: GitHubClient;
   githubWebhookSecret?: string;
   wordpressClient?: WordPressClient;
+  shopifyClient?: ShopifyClient;
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -61,6 +66,23 @@ const issueStatusSchema = z.enum(['open', 'fixed', 'regressed']);
 
 function badRequest(reply: FastifyReply, details: unknown) {
   return reply.code(400).send({ error: 'Invalid request', details });
+}
+
+async function recordAppliedFixes(repo: Repository, targetId: string): Promise<number> {
+  const issues = await repo.listIssues(targetId, 'open');
+  const existing = await repo.listFixes(targetId);
+  const alreadyRecorded = new Set(existing.map((fix) => fix.issueId));
+  let count = 0;
+  for (const issue of issues) {
+    if (!issue.fixable || alreadyRecorded.has(issue.id)) continue;
+    await repo.createFix({
+      issueId: issue.id,
+      ruleId: issue.ruleId,
+      status: 'applied',
+    });
+    count += 1;
+  }
+  return count;
 }
 
 export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
@@ -447,25 +469,43 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           return { applied: 0, pages: [], message: 'No fixable WordPress pages found.' };
         }
 
-        const issues = await repo.listIssues(target.id, 'open');
-        const existing = await repo.listFixes(target.id);
-        const alreadyRecorded = new Set(existing.map((fix) => fix.issueId));
-        let fixesRecorded = 0;
-        for (const issue of issues) {
-          if (!issue.fixable || alreadyRecorded.has(issue.id)) continue;
-          await repo.createFix({
-            issueId: issue.id,
-            ruleId: issue.ruleId,
-            status: 'applied',
-          });
-          fixesRecorded += 1;
-        }
-
+        const fixesRecorded = await recordAppliedFixes(repo, target.id);
         return { applied: result.changes.length, pages: result.changes, fixesRecorded };
       } catch (err) {
         return reply
           .code(502)
           .send({ error: err instanceof Error ? err.message : 'WordPress request failed' });
+      }
+    },
+  );
+
+  // Shopify
+  app.post<{ Params: { id: string } }>(
+    '/api/targets/:id/shopify/apply',
+    async (request, reply) => {
+      const target = await repo.getTarget(request.params.id);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+
+      const client = options.shopifyClient;
+      if (!client) {
+        return reply.code(400).send({
+          error:
+            'Shopify is not configured (set SHOPIFY_STORE_DOMAIN and SHOPIFY_ADMIN_ACCESS_TOKEN)',
+        });
+      }
+
+      try {
+        const result = await applyFixesToShopify(client);
+        if (result.changes.length === 0) {
+          return { applied: 0, pages: [], message: 'No fixable Shopify pages found.' };
+        }
+
+        const fixesRecorded = await recordAppliedFixes(repo, target.id);
+        return { applied: result.changes.length, pages: result.changes, fixesRecorded };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send({ error: err instanceof Error ? err.message : 'Shopify request failed' });
       }
     },
   );

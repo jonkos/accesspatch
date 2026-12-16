@@ -29,6 +29,9 @@ importers:
       '@accesspatch/scanner':
         specifier: workspace:*
         version: link:../../packages/scanner
+      '@accesspatch/shopify':
+        specifier: workspace:*
+        version: link:../../packages/shopify
       '@accesspatch/store':
         specifier: workspace:*
         version: link:../../packages/store
@@ -173,6 +176,22 @@ importers:
       playwright:
         specifier: ^1.66.0
         version: 1.66.0
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/shopify:
+    dependencies:
+      '@accesspatch/core':
+        specifier: workspace:*
+        version: link:../core
     devDependencies:
       '@types/node':
         specifier: ^22.10.0

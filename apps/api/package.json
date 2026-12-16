@@ -14,6 +14,7 @@
     "@accesspatch/github": "workspace:*",
     "@accesspatch/report": "workspace:*",
     "@accesspatch/scanner": "workspace:*",
+    "@accesspatch/shopify": "workspace:*",
     "@accesspatch/store": "workspace:*",
     "@accesspatch/wordpress": "workspace:*",
     "@fastify/cors": "^11.4.3",
