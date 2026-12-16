@@ -282,11 +282,17 @@ describe('InMemoryRepository', () => {
     const repo = new InMemoryRepository();
     const project = await repo.createProject('Acme');
     expect(project.brandName).toBeNull();
+    expect(project.digestFrequency).toBe('off');
+    expect(project.digestLastSentAt).toBeNull();
     const branded = await repo.updateProject(project.id, {
       brandName: 'Acme Agency',
       brandColor: '#112233',
+      digestFrequency: 'weekly',
+      digestLastSentAt: '2026-01-01T00:00:00.000Z',
     });
     expect(branded?.brandName).toBe('Acme Agency');
+    expect(branded?.digestFrequency).toBe('weekly');
+    expect(branded?.digestLastSentAt).toBe('2026-01-01T00:00:00.000Z');
 
     const target = await repo.createTarget({
       projectId: project.id,

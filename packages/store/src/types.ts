@@ -7,6 +7,7 @@ export type ScanStatus = 'queued' | 'running' | 'done' | 'failed';
 export type IssueStatus = 'open' | 'fixed' | 'regressed';
 export type FixStatus = 'proposed' | 'pr_opened' | 'merged' | 'rejected' | 'applied';
 export type AuditActorType = 'user' | 'admin' | 'system';
+export type DigestFrequency = 'off' | 'daily' | 'weekly';
 
 export interface Project {
   id: string;
@@ -16,6 +17,8 @@ export interface Project {
   plan: Plan;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  digestFrequency: DigestFrequency;
+  digestLastSentAt: string | null;
   createdAt: string;
 }
 
@@ -187,6 +190,8 @@ export interface Repository {
         | 'plan'
         | 'stripeCustomerId'
         | 'stripeSubscriptionId'
+        | 'digestFrequency'
+        | 'digestLastSentAt'
       >
     >,
   ): Promise<Project | null>;

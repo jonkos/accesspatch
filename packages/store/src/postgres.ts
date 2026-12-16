@@ -40,6 +40,8 @@ function mapProject(row: Row): Project {
     plan: row.plan ?? 'free',
     stripeCustomerId: row.stripe_customer_id ?? null,
     stripeSubscriptionId: row.stripe_subscription_id ?? null,
+    digestFrequency: row.digest_frequency ?? 'off',
+    digestLastSentAt: row.digest_last_sent_at ? iso(row.digest_last_sent_at) : null,
     createdAt: iso(row.created_at),
   };
 }
@@ -211,6 +213,8 @@ export class PostgresRepository implements Repository {
         | 'plan'
         | 'stripeCustomerId'
         | 'stripeSubscriptionId'
+        | 'digestFrequency'
+        | 'digestLastSentAt'
       >
     >,
   ): Promise<Project | null> {
@@ -220,7 +224,8 @@ export class PostgresRepository implements Repository {
     await this.pool.query(
       `update projects
        set name = $2, brand_name = $3, brand_color = $4, plan = $5,
-           stripe_customer_id = $6, stripe_subscription_id = $7
+           stripe_customer_id = $6, stripe_subscription_id = $7,
+           digest_frequency = $8, digest_last_sent_at = $9
        where id = $1`,
       [
         id,
@@ -230,6 +235,8 @@ export class PostgresRepository implements Repository {
         next.plan,
         next.stripeCustomerId,
         next.stripeSubscriptionId,
+        next.digestFrequency,
+        next.digestLastSentAt,
       ],
     );
     return next;

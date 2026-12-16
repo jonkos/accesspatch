@@ -81,11 +81,16 @@ const langIssue: Issue = {
     });
     expect(opened?.status).toBe('pr_opened');
 
+    expect(project.digestFrequency).toBe('off');
     const branded = await repo.updateProject(project.id, {
       brandName: 'Acme Agency',
       brandColor: '#112233',
+      digestFrequency: 'daily',
+      digestLastSentAt: '2026-01-01T00:00:00.000Z',
     });
     expect(branded?.brandName).toBe('Acme Agency');
+    expect(branded?.digestFrequency).toBe('daily');
+    expect(branded?.digestLastSentAt).toBe('2026-01-01T00:00:00.000Z');
 
     const report = await repo.createReport({
       projectId: project.id,

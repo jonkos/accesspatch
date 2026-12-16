@@ -77,6 +77,8 @@ export class InMemoryRepository implements Repository {
       plan: 'free',
       stripeCustomerId: null,
       stripeSubscriptionId: null,
+      digestFrequency: 'off',
+      digestLastSentAt: null,
       createdAt: now(),
     };
     this.projects.set(project.id, project);
@@ -94,6 +96,8 @@ export class InMemoryRepository implements Repository {
         | 'plan'
         | 'stripeCustomerId'
         | 'stripeSubscriptionId'
+        | 'digestFrequency'
+        | 'digestLastSentAt'
       >
     >,
   ): Promise<Project | null> {
