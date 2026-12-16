@@ -25,3 +25,18 @@ export interface FixResult {
   html: string;
   applied: string[];
 }
+
+export type FixConfidence = 'low' | 'medium' | 'high';
+
+export interface FixContext {
+  /** Language to set on <html> when lang is missing. */
+  lang?: string;
+  /** Title to use when <title> is missing or empty (falls back to first <h1>). */
+  title?: string;
+}
+
+export interface Fixer {
+  id: string;
+  confidence: FixConfidence;
+  fix(html: string, context: FixContext): FixResult;
+}

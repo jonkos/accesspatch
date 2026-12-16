@@ -4,7 +4,15 @@ import type { Issue } from './types.js';
 
 export * from './types.js';
 export { rules } from './rules/index.js';
-export { fixHtml, fixImageAlt } from './fix/index.js';
+export {
+  fixHtml,
+  fixImageAlt,
+  fixHtmlLang,
+  fixDocumentTitle,
+  fixers,
+  fixerCatalog,
+} from './fix/index.js';
+export type { FixerInfo } from './fix/index.js';
 
 export function scanHtml(html: string): Issue[] {
   const root = parse(html);

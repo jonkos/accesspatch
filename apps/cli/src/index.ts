@@ -61,8 +61,19 @@ async function collectHtmlFiles(target: string): Promise<string[]> {
     .map((entry) => join(entry.parentPath, entry.name));
 }
 
+function optionValue(flags: string[], name: string): string | undefined {
+  const index = flags.indexOf(name);
+  if (index === -1) return undefined;
+  const value = flags[index + 1];
+  return value && !value.startsWith('--') ? value : undefined;
+}
+
 async function cmdFix(target: string, flags: string[]): Promise<void> {
   const write = flags.includes('--write');
+  const context = {
+    lang: optionValue(flags, '--lang'),
+    title: optionValue(flags, '--title'),
+  };
   const files = await collectHtmlFiles(target);
 
   let changedFiles = 0;
@@ -70,7 +81,7 @@ async function cmdFix(target: string, flags: string[]): Promise<void> {
 
   for (const file of files) {
     const html = await readFile(file, 'utf8');
-    const result = fixHtml(html);
+    const result = fixHtml(html, context);
     if (result.applied.length === 0) continue;
 
     changedFiles += 1;
@@ -100,7 +111,7 @@ async function main(): Promise<void> {
       [
         'Usage:',
         '  accesspatch scan <url|file> [--render] [--json]',
-        '  accesspatch fix <file|dir> [--write]',
+        '  accesspatch fix <file|dir> [--write] [--lang <code>] [--title <text>]',
       ].join('\n'),
     );
     process.exit(2);

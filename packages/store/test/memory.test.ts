@@ -1,0 +1,107 @@
+import { describe, it, expect } from 'vitest';
+import type { Issue } from '@accesspatch/core';
+import { InMemoryRepository, fingerprintIssue } from '../src/index.js';
+
+const imageIssue: Issue = {
+  ruleId: 'image-alt',
+  wcag: '1.1.1',
+  severity: 'critical',
+  message: 'Image is missing an alt attribute.',
+  target: 'img[src="a.png"]',
+  fixable: true,
+};
+
+const langIssue: Issue = {
+  ruleId: 'html-has-lang',
+  wcag: '3.1.1',
+  severity: 'serious',
+  message: 'The <html> element is missing a lang attribute.',
+  target: 'html',
+  fixable: false,
+};
+
+describe('fingerprintIssue', () => {
+  it('is stable for the same issue and differs for another', () => {
+    expect(fingerprintIssue(imageIssue)).toBe(fingerprintIssue({ ...imageIssue }));
+    expect(fingerprintIssue(imageIssue)).not.toBe(fingerprintIssue(langIssue));
+  });
+});
+
+describe('InMemoryRepository', () => {
+  it('merges scan results and tracks fixed and regressed issues', async () => {
+    const repo = new InMemoryRepository();
+    const project = await repo.createProject('Acme');
+    const target = await repo.createTarget({
+      projectId: project.id,
+      name: 'Main site',
+      url: 'https://example.com',
+    });
+
+    const scan1 = await repo.createScan(target.id);
+    const first = await repo.applyScanResult({
+      scanId: scan1.id,
+      targetId: target.id,
+      issues: [imageIssue, langIssue],
+    });
+    expect(first).toEqual({ created: 2, updated: 0, fixed: 0, regressed: 0 });
+
+    const scan2 = await repo.createScan(target.id);
+    const second = await repo.applyScanResult({
+      scanId: scan2.id,
+      targetId: target.id,
+      issues: [imageIssue],
+    });
+    expect(second).toEqual({ created: 0, updated: 1, fixed: 1, regressed: 0 });
+    expect((await repo.listIssues(target.id, 'fixed')).map((issue) => issue.ruleId)).toEqual([
+      'html-has-lang',
+    ]);
+
+    const scan3 = await repo.createScan(target.id);
+    const third = await repo.applyScanResult({
+      scanId: scan3.id,
+      targetId: target.id,
+      issues: [imageIssue, langIssue],
+    });
+    expect(third.regressed).toBe(1);
+    expect((await repo.listIssues(target.id, 'regressed')).map((issue) => issue.ruleId)).toEqual([
+      'html-has-lang',
+    ]);
+  });
+
+  it('stores fixes and reports and cascades deletes', async () => {
+    const repo = new InMemoryRepository();
+    const project = await repo.createProject('Acme');
+    const target = await repo.createTarget({
+      projectId: project.id,
+      name: 'Main site',
+      url: 'https://example.com',
+    });
+    const scan = await repo.createScan(target.id);
+    await repo.applyScanResult({ scanId: scan.id, targetId: target.id, issues: [imageIssue] });
+    const [stored] = await repo.listIssues(target.id);
+
+    const fix = await repo.createFix({ issueId: stored.id, ruleId: stored.ruleId });
+    expect(fix.status).toBe('proposed');
+    const updated = await repo.updateFix(fix.id, {
+      status: 'pr_opened',
+      prUrl: 'https://github.com/acme/site/pull/1',
+    });
+    expect(updated?.prUrl).toContain('/pull/1');
+    expect((await repo.listFixes(target.id)).length).toBe(1);
+
+    const report = await repo.createReport({
+      projectId: project.id,
+      targetId: target.id,
+      standard: 'WCAG 2.2 AA',
+      html: '<h1>Report</h1>',
+    });
+    expect((await repo.getReport(report.id))?.html).toContain('Report');
+
+    await repo.deleteTarget(target.id);
+    expect(await repo.getTarget(target.id)).toBeNull();
+    expect(await repo.listScans(target.id)).toEqual([]);
+    expect(await repo.listReports(target.id)).toEqual([]);
+    expect(await repo.listFixes(target.id)).toEqual([]);
+    expect(await repo.listIssues(target.id)).toEqual([]);
+  });
+});

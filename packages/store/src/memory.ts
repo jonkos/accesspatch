@@ -1,0 +1,253 @@
+import { randomUUID } from 'node:crypto';
+import type { Issue } from '@accesspatch/core';
+import type {
+  FixRecord,
+  FixStatus,
+  IssueRecord,
+  IssueStatus,
+  NewTarget,
+  Project,
+  ReportRecord,
+  Repository,
+  Scan,
+  ScanMergeCounts,
+  Target,
+} from './types.js';
+import { mergeIssues } from './merge.js';
+
+function now(): string {
+  return new Date().toISOString();
+}
+
+function byCreated<T extends { createdAt: string }>(a: T, b: T): number {
+  return a.createdAt.localeCompare(b.createdAt);
+}
+
+export class InMemoryRepository implements Repository {
+  private projects = new Map<string, Project>();
+  private targets = new Map<string, Target>();
+  private scans = new Map<string, Scan>();
+  private issues = new Map<string, IssueRecord>();
+  private fixes = new Map<string, FixRecord>();
+  private reports = new Map<string, ReportRecord>();
+
+  async listProjects(): Promise<Project[]> {
+    return [...this.projects.values()].sort(byCreated);
+  }
+
+  async getProject(id: string): Promise<Project | null> {
+    return this.projects.get(id) ?? null;
+  }
+
+  async createProject(name: string): Promise<Project> {
+    const project: Project = { id: randomUUID(), name, createdAt: now() };
+    this.projects.set(project.id, project);
+    return project;
+  }
+
+  async deleteProject(id: string): Promise<boolean> {
+    if (!this.projects.has(id)) return false;
+    for (const target of [...this.targets.values()]) {
+      if (target.projectId === id) this.removeTargetData(target.id);
+    }
+    this.projects.delete(id);
+    return true;
+  }
+
+  async listTargets(projectId?: string): Promise<Target[]> {
+    return [...this.targets.values()]
+      .filter((target) => !projectId || target.projectId === projectId)
+      .sort(byCreated);
+  }
+
+  async getTarget(id: string): Promise<Target | null> {
+    return this.targets.get(id) ?? null;
+  }
+
+  async createTarget(input: NewTarget): Promise<Target> {
+    const target: Target = {
+      id: randomUUID(),
+      projectId: input.projectId,
+      name: input.name,
+      url: input.url,
+      repoOwner: input.repoOwner ?? null,
+      repoName: input.repoName ?? null,
+      branch: input.branch ?? null,
+      schedule: input.schedule ?? 'manual',
+      createdAt: now(),
+    };
+    this.targets.set(target.id, target);
+    return target;
+  }
+
+  async updateTarget(
+    id: string,
+    patch: Partial<Pick<Target, 'name' | 'url' | 'schedule' | 'repoOwner' | 'repoName' | 'branch'>>,
+  ): Promise<Target | null> {
+    const existing = this.targets.get(id);
+    if (!existing) return null;
+    const next: Target = { ...existing, ...patch };
+    this.targets.set(id, next);
+    return next;
+  }
+
+  async deleteTarget(id: string): Promise<boolean> {
+    if (!this.targets.has(id)) return false;
+    this.removeTargetData(id);
+    this.targets.delete(id);
+    return true;
+  }
+
+  private removeTargetData(targetId: string): void {
+    for (const scan of [...this.scans.values()]) {
+      if (scan.targetId === targetId) this.scans.delete(scan.id);
+    }
+    const issueIds = new Set<string>();
+    for (const issue of [...this.issues.values()]) {
+      if (issue.targetId === targetId) {
+        this.issues.delete(issue.id);
+        issueIds.add(issue.id);
+      }
+    }
+    for (const fix of [...this.fixes.values()]) {
+      if (issueIds.has(fix.issueId)) this.fixes.delete(fix.id);
+    }
+    for (const report of [...this.reports.values()]) {
+      if (report.targetId === targetId) this.reports.delete(report.id);
+    }
+  }
+
+  async createScan(targetId: string): Promise<Scan> {
+    const scan: Scan = {
+      id: randomUUID(),
+      targetId,
+      status: 'queued',
+      issueCount: 0,
+      error: null,
+      startedAt: now(),
+      finishedAt: null,
+    };
+    this.scans.set(scan.id, scan);
+    return scan;
+  }
+
+  async getScan(id: string): Promise<Scan | null> {
+    return this.scans.get(id) ?? null;
+  }
+
+  async listScans(targetId?: string, limit = 20): Promise<Scan[]> {
+    return [...this.scans.values()]
+      .filter((scan) => !targetId || scan.targetId === targetId)
+      .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
+      .slice(0, limit);
+  }
+
+  async updateScan(
+    id: string,
+    patch: Partial<Pick<Scan, 'status' | 'issueCount' | 'error' | 'finishedAt'>>,
+  ): Promise<Scan | null> {
+    const existing = this.scans.get(id);
+    if (!existing) return null;
+    const next: Scan = { ...existing, ...patch };
+    this.scans.set(id, next);
+    return next;
+  }
+
+  async applyScanResult(input: {
+    scanId: string;
+    targetId: string;
+    issues: Issue[];
+  }): Promise<ScanMergeCounts> {
+    const existing = await this.listIssues(input.targetId);
+    const merge = mergeIssues(existing, {
+      scanId: input.scanId,
+      targetId: input.targetId,
+      now: now(),
+      issues: input.issues,
+    });
+
+    for (const item of merge.toCreate) {
+      const record: IssueRecord = { id: randomUUID(), ...item };
+      this.issues.set(record.id, record);
+    }
+    for (const record of [...merge.toUpdate, ...merge.toFix]) {
+      this.issues.set(record.id, record);
+    }
+
+    return {
+      created: merge.toCreate.length,
+      updated: merge.toUpdate.length,
+      fixed: merge.toFix.length,
+      regressed: merge.newRegressions,
+    };
+  }
+
+  async listIssues(targetId: string, status?: IssueStatus): Promise<IssueRecord[]> {
+    return [...this.issues.values()]
+      .filter((issue) => issue.targetId === targetId && (!status || issue.status === status))
+      .sort(byCreated);
+  }
+
+  async getIssue(id: string): Promise<IssueRecord | null> {
+    return this.issues.get(id) ?? null;
+  }
+
+  async createFix(input: {
+    issueId: string;
+    ruleId: string;
+    status?: FixStatus;
+    prUrl?: string | null;
+  }): Promise<FixRecord> {
+    const fix: FixRecord = {
+      id: randomUUID(),
+      issueId: input.issueId,
+      ruleId: input.ruleId,
+      status: input.status ?? 'proposed',
+      prUrl: input.prUrl ?? null,
+      createdAt: now(),
+    };
+    this.fixes.set(fix.id, fix);
+    return fix;
+  }
+
+  async updateFix(
+    id: string,
+    patch: Partial<Pick<FixRecord, 'status' | 'prUrl'>>,
+  ): Promise<FixRecord | null> {
+    const existing = this.fixes.get(id);
+    if (!existing) return null;
+    const next: FixRecord = { ...existing, ...patch };
+    this.fixes.set(id, next);
+    return next;
+  }
+
+  async listFixes(targetId?: string): Promise<FixRecord[]> {
+    const fixes = [...this.fixes.values()];
+    if (!targetId) return fixes.sort(byCreated);
+    const issueIds = new Set(
+      [...this.issues.values()].filter((issue) => issue.targetId === targetId).map((issue) => issue.id),
+    );
+    return fixes.filter((fix) => issueIds.has(fix.issueId)).sort(byCreated);
+  }
+
+  async createReport(input: {
+    projectId: string;
+    targetId: string;
+    standard: string;
+    html: string;
+  }): Promise<ReportRecord> {
+    const report: ReportRecord = { id: randomUUID(), ...input, createdAt: now() };
+    this.reports.set(report.id, report);
+    return report;
+  }
+
+  async getReport(id: string): Promise<ReportRecord | null> {
+    return this.reports.get(id) ?? null;
+  }
+
+  async listReports(targetId?: string): Promise<ReportRecord[]> {
+    return [...this.reports.values()]
+      .filter((report) => !targetId || report.targetId === targetId)
+      .sort(byCreated);
+  }
+}

@@ -1,5 +1,5 @@
 import { parse } from 'node-html-parser';
-import type { FixResult } from '../types.js';
+import type { Fixer, FixResult } from '../types.js';
 
 /**
  * Adds an empty alt attribute to every <img> that has no alt attribute.
@@ -16,5 +16,11 @@ export function fixImageAlt(html: string): FixResult {
     }
   }
 
-  return { html: root.toString(), applied };
+  return { html: applied.length ? root.toString() : html, applied };
 }
+
+export const imageAltFixer: Fixer = {
+  id: 'image-alt',
+  confidence: 'medium',
+  fix: (html) => fixImageAlt(html),
+};

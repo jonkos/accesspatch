@@ -30,7 +30,8 @@ AccessPatch does the fixing in your repository:
 - **Playwright + axe-core URL scanner** (`packages/scanner`): renders pages in
   headless Chromium and runs axe-core, mapped to WCAG issues
 - **Fixers**: `fixImageAlt` adds an empty `alt` attribute to images missing one;
-  `fixHtml` applies all available fixers
+  `fixHtmlLang` sets `lang` when an explicit language is provided;
+  `fixDocumentTitle` adds or fills `<title>`; `fixHtml` applies all available fixers
 - `accesspatch scan <url|file> [--render] [--json]` CLI
 - `accesspatch fix <file|dir> [--write]` CLI
 - **English landing site** in `apps/site` (deployed to GitHub Pages)
@@ -70,8 +71,10 @@ The `scan` command exits with code `1` when issues are found (useful in CI).
 ```
 packages/core     rule engine, rules, fixers (WCAG checks over parsed HTML)
 packages/scanner  Playwright + axe-core URL scanner
+packages/store    persistence: in-memory + Postgres repositories, migrations
 apps/cli          `accesspatch` command line tool
 apps/site         English landing site (static HTML/CSS)
+docs/PLAN.md      build plan and subgoals
 docs/SPEC.md      product and MVP specification
 ```
 

@@ -1,0 +1,346 @@
+import type { Pool } from 'pg';
+import type { Issue } from '@accesspatch/core';
+import type {
+  FixRecord,
+  FixStatus,
+  IssueRecord,
+  IssueStatus,
+  NewTarget,
+  Project,
+  ReportRecord,
+  Repository,
+  Scan,
+  ScanMergeCounts,
+  Target,
+} from './types.js';
+import { mergeIssues } from './merge.js';
+
+type Row = Record<string, any>;
+
+function iso(value: unknown): string {
+  return value instanceof Date ? value.toISOString() : new Date(String(value)).toISOString();
+}
+
+function mapProject(row: Row): Project {
+  return { id: row.id, name: row.name, createdAt: iso(row.created_at) };
+}
+
+function mapTarget(row: Row): Target {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    name: row.name,
+    url: row.url,
+    repoOwner: row.repo_owner ?? null,
+    repoName: row.repo_name ?? null,
+    branch: row.branch ?? null,
+    schedule: row.schedule,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapScan(row: Row): Scan {
+  return {
+    id: row.id,
+    targetId: row.target_id,
+    status: row.status,
+    issueCount: row.issue_count,
+    error: row.error ?? null,
+    startedAt: iso(row.started_at),
+    finishedAt: row.finished_at ? iso(row.finished_at) : null,
+  };
+}
+
+function mapIssue(row: Row): IssueRecord {
+  return {
+    id: row.id,
+    targetId: row.target_id,
+    scanId: row.scan_id,
+    fingerprint: row.fingerprint,
+    ruleId: row.rule_id,
+    wcag: row.wcag,
+    severity: row.severity,
+    message: row.message,
+    target: row.target,
+    html: row.html ?? null,
+    fixable: row.fixable,
+    status: row.status,
+    firstSeenScanId: row.first_seen_scan_id,
+    lastSeenScanId: row.last_seen_scan_id,
+    createdAt: iso(row.created_at),
+    updatedAt: iso(row.updated_at),
+  };
+}
+
+function mapFix(row: Row): FixRecord {
+  return {
+    id: row.id,
+    issueId: row.issue_id,
+    ruleId: row.rule_id,
+    status: row.status,
+    prUrl: row.pr_url ?? null,
+    createdAt: iso(row.created_at),
+  };
+}
+
+function mapReport(row: Row): ReportRecord {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    targetId: row.target_id,
+    standard: row.standard,
+    html: row.html,
+    createdAt: iso(row.created_at),
+  };
+}
+
+export class PostgresRepository implements Repository {
+  constructor(private readonly pool: Pool) {}
+
+  async listProjects(): Promise<Project[]> {
+    const res = await this.pool.query('select * from projects order by created_at');
+    return res.rows.map(mapProject);
+  }
+
+  async getProject(id: string): Promise<Project | null> {
+    const res = await this.pool.query('select * from projects where id = $1', [id]);
+    return res.rows[0] ? mapProject(res.rows[0]) : null;
+  }
+
+  async createProject(name: string): Promise<Project> {
+    const res = await this.pool.query('insert into projects (name) values ($1) returning *', [name]);
+    return mapProject(res.rows[0]);
+  }
+
+  async deleteProject(id: string): Promise<boolean> {
+    const res = await this.pool.query('delete from projects where id = $1', [id]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async listTargets(projectId?: string): Promise<Target[]> {
+    const res = projectId
+      ? await this.pool.query('select * from targets where project_id = $1 order by created_at', [projectId])
+      : await this.pool.query('select * from targets order by created_at');
+    return res.rows.map(mapTarget);
+  }
+
+  async getTarget(id: string): Promise<Target | null> {
+    const res = await this.pool.query('select * from targets where id = $1', [id]);
+    return res.rows[0] ? mapTarget(res.rows[0]) : null;
+  }
+
+  async createTarget(input: NewTarget): Promise<Target> {
+    const res = await this.pool.query(
+      `insert into targets (project_id, name, url, repo_owner, repo_name, branch, schedule)
+       values ($1, $2, $3, $4, $5, $6, $7) returning *`,
+      [
+        input.projectId,
+        input.name,
+        input.url,
+        input.repoOwner ?? null,
+        input.repoName ?? null,
+        input.branch ?? null,
+        input.schedule ?? 'manual',
+      ],
+    );
+    return mapTarget(res.rows[0]);
+  }
+
+  async updateTarget(
+    id: string,
+    patch: Partial<Pick<Target, 'name' | 'url' | 'schedule' | 'repoOwner' | 'repoName' | 'branch'>>,
+  ): Promise<Target | null> {
+    const existing = await this.getTarget(id);
+    if (!existing) return null;
+    const next: Target = { ...existing, ...patch };
+    await this.pool.query(
+      `update targets set name = $2, url = $3, repo_owner = $4, repo_name = $5, branch = $6, schedule = $7
+       where id = $1`,
+      [id, next.name, next.url, next.repoOwner, next.repoName, next.branch, next.schedule],
+    );
+    return next;
+  }
+
+  async deleteTarget(id: string): Promise<boolean> {
+    const res = await this.pool.query('delete from targets where id = $1', [id]);
+    return (res.rowCount ?? 0) > 0;
+  }
+
+  async createScan(targetId: string): Promise<Scan> {
+    const res = await this.pool.query('insert into scans (target_id) values ($1) returning *', [targetId]);
+    return mapScan(res.rows[0]);
+  }
+
+  async getScan(id: string): Promise<Scan | null> {
+    const res = await this.pool.query('select * from scans where id = $1', [id]);
+    return res.rows[0] ? mapScan(res.rows[0]) : null;
+  }
+
+  async listScans(targetId?: string, limit = 20): Promise<Scan[]> {
+    const res = targetId
+      ? await this.pool.query(
+          'select * from scans where target_id = $1 order by started_at desc limit $2',
+          [targetId, limit],
+        )
+      : await this.pool.query('select * from scans order by started_at desc limit $1', [limit]);
+    return res.rows.map(mapScan);
+  }
+
+  async updateScan(
+    id: string,
+    patch: Partial<Pick<Scan, 'status' | 'issueCount' | 'error' | 'finishedAt'>>,
+  ): Promise<Scan | null> {
+    const existing = await this.getScan(id);
+    if (!existing) return null;
+    const next: Scan = { ...existing, ...patch };
+    await this.pool.query(
+      `update scans set status = $2, issue_count = $3, error = $4, finished_at = $5 where id = $1`,
+      [id, next.status, next.issueCount, next.error, next.finishedAt],
+    );
+    return next;
+  }
+
+  async applyScanResult(input: {
+    scanId: string;
+    targetId: string;
+    issues: Issue[];
+  }): Promise<ScanMergeCounts> {
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      const existingRes = await client.query('select * from issues where target_id = $1', [input.targetId]);
+      const existing = existingRes.rows.map(mapIssue);
+      const merge = mergeIssues(existing, {
+        scanId: input.scanId,
+        targetId: input.targetId,
+        now: new Date().toISOString(),
+        issues: input.issues,
+      });
+
+      for (const item of merge.toCreate) {
+        await client.query(
+          `insert into issues
+            (target_id, scan_id, fingerprint, rule_id, wcag, severity, message, target, html,
+             fixable, status, first_seen_scan_id, last_seen_scan_id, created_at, updated_at)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+          [
+            item.targetId,
+            item.scanId,
+            item.fingerprint,
+            item.ruleId,
+            item.wcag,
+            item.severity,
+            item.message,
+            item.target,
+            item.html,
+            item.fixable,
+            item.status,
+            item.firstSeenScanId,
+            item.lastSeenScanId,
+            item.createdAt,
+            item.updatedAt,
+          ],
+        );
+      }
+
+      for (const record of [...merge.toUpdate, ...merge.toFix]) {
+        await client.query(
+          'update issues set status = $2, last_seen_scan_id = $3, updated_at = $4 where id = $1',
+          [record.id, record.status, record.lastSeenScanId, record.updatedAt],
+        );
+      }
+
+      await client.query('commit');
+      return {
+        created: merge.toCreate.length,
+        updated: merge.toUpdate.length,
+        fixed: merge.toFix.length,
+        regressed: merge.newRegressions,
+      };
+    } catch (err) {
+      await client.query('rollback');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async listIssues(targetId: string, status?: IssueStatus): Promise<IssueRecord[]> {
+    const res = status
+      ? await this.pool.query(
+          'select * from issues where target_id = $1 and status = $2 order by created_at',
+          [targetId, status],
+        )
+      : await this.pool.query('select * from issues where target_id = $1 order by created_at', [targetId]);
+    return res.rows.map(mapIssue);
+  }
+
+  async getIssue(id: string): Promise<IssueRecord | null> {
+    const res = await this.pool.query('select * from issues where id = $1', [id]);
+    return res.rows[0] ? mapIssue(res.rows[0]) : null;
+  }
+
+  async createFix(input: {
+    issueId: string;
+    ruleId: string;
+    status?: FixStatus;
+    prUrl?: string | null;
+  }): Promise<FixRecord> {
+    const res = await this.pool.query(
+      `insert into fixes (issue_id, rule_id, status, pr_url) values ($1, $2, $3, $4) returning *`,
+      [input.issueId, input.ruleId, input.status ?? 'proposed', input.prUrl ?? null],
+    );
+    return mapFix(res.rows[0]);
+  }
+
+  async updateFix(
+    id: string,
+    patch: Partial<Pick<FixRecord, 'status' | 'prUrl'>>,
+  ): Promise<FixRecord | null> {
+    const existingRes = await this.pool.query('select * from fixes where id = $1', [id]);
+    if (!existingRes.rows[0]) return null;
+    const next: FixRecord = { ...mapFix(existingRes.rows[0]), ...patch };
+    await this.pool.query('update fixes set status = $2, pr_url = $3 where id = $1', [
+      id,
+      next.status,
+      next.prUrl,
+    ]);
+    return next;
+  }
+
+  async listFixes(targetId?: string): Promise<FixRecord[]> {
+    const res = targetId
+      ? await this.pool.query(
+          `select f.* from fixes f join issues i on i.id = f.issue_id
+           where i.target_id = $1 order by f.created_at`,
+          [targetId],
+        )
+      : await this.pool.query('select * from fixes order by created_at');
+    return res.rows.map(mapFix);
+  }
+
+  async createReport(input: {
+    projectId: string;
+    targetId: string;
+    standard: string;
+    html: string;
+  }): Promise<ReportRecord> {
+    const res = await this.pool.query(
+      `insert into reports (project_id, target_id, standard, html) values ($1, $2, $3, $4) returning *`,
+      [input.projectId, input.targetId, input.standard, input.html],
+    );
+    return mapReport(res.rows[0]);
+  }
+
+  async getReport(id: string): Promise<ReportRecord | null> {
+    const res = await this.pool.query('select * from reports where id = $1', [id]);
+    return res.rows[0] ? mapReport(res.rows[0]) : null;
+  }
+
+  async listReports(targetId?: string): Promise<ReportRecord[]> {
+    const res = targetId
+      ? await this.pool.query('select * from reports where target_id = $1 order by created_at', [targetId])
+      : await this.pool.query('select * from reports order by created_at');
+    return res.rows.map(mapReport);
+  }
+}
