@@ -134,3 +134,12 @@ hosted SaaS-ready).
 2. [x] API: `GET /api/projects/:id/evidence`, access control, audit event + tests
 3. [x] Dashboard: evidence pack panel + ZIP download + e2e test
 4. [x] Docs/site update, final build/tests/CI
+
+## v1.13 — dashboard refresh, onboarding and demo states
+
+1. [x] Warm dashboard palette matched to the site (cream, sand, clay, blue)
+2. [x] Onboarding panel, sample workbench preview and empty states across
+       projects, targets, issues, reports, scans, members and activity
+3. [x] e2e assertions for onboarding/demo and empty target state; refreshed
+       dashboard screenshot for the landing site
+4. [x] Docs/site update, final build/tests/CI

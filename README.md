@@ -52,8 +52,9 @@ AccessPatch does the fixing in your repository:
   through public share links)
 - **Persistence** (`packages/store`): in-memory or Postgres (`DATABASE_URL`),
   migrations applied at startup
-- **React dashboard** (`apps/web`): projects, targets, issues, fixes and reports;
-  served by the API from `apps/web/dist`
+- **React dashboard** (`apps/web`): projects, targets, issues, fixes, reports,
+  invites, digests, audit activity and evidence packs; warm onboarding and
+  empty/demo states on first run; served by the API from `apps/web/dist`
 - **Agency white-label**: per-project brand name and color on reports, plus
   public share links (`GET /share/reports/:token`)
 - **User accounts and access control**: email/password accounts with sessions,
@@ -240,6 +241,8 @@ docs/GITHUB_APP.md GitHub App setup
   Admin API and Drupal JSON:API integrations (done)
 - **v1.12** — agency evidence pack ZIP export: manifest, project data, issues,
   scans, fixes, HTML reports and audit log in CSV + JSON (done)
+- **v1.13** — dashboard visual refresh matched to the site, onboarding steps and
+  empty/demo states for new workspaces (done)
 
 ## License
 

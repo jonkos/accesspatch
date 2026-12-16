@@ -181,6 +181,8 @@ Later add-ons: human audit / VPAT pack.
   API and Drupal JSON:API integrations (done)
 - **v1.12** — agency evidence pack: ZIP export of manifest, project data,
   issues, scans, fixes, HTML reports and audit log in CSV + JSON (done)
+- **v1.13** — dashboard visual refresh matched to the warm site, onboarding
+  steps and empty/demo states for new workspaces (done)
 
 ## 11. Non-goals
 
