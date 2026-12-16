@@ -74,6 +74,10 @@ function describeAuditEvent(event: AuditEvent): string {
       return `Applied ${count('applied')} WordPress page(s)`;
     case 'shopify.applied':
       return `Applied ${count('applied')} Shopify page(s)`;
+    case 'ghost.applied':
+      return `Applied ${count('applied')} Ghost page(s)`;
+    case 'drupal.applied':
+      return `Applied ${count('applied')} Drupal page(s)`;
     default:
       return event.entityType ? `${event.entityType} ${event.entityId ?? ''}`.trim() : '';
   }
@@ -441,6 +445,32 @@ export default function App() {
         result.applied > 0
           ? `Applied fixes to ${result.applied} Shopify page(s).`
           : result.message ?? 'No fixable Shopify pages found.',
+      );
+      await refreshTarget(target.id);
+    });
+  }
+
+  function handleApplyGhost(): void {
+    if (!target) return;
+    void guard(async () => {
+      const result = await api.applyGhost(target.id);
+      setNotice(
+        result.applied > 0
+          ? `Applied fixes to ${result.applied} Ghost page(s).`
+          : result.message ?? 'No fixable Ghost pages found.',
+      );
+      await refreshTarget(target.id);
+    });
+  }
+
+  function handleApplyDrupal(): void {
+    if (!target) return;
+    void guard(async () => {
+      const result = await api.applyDrupal(target.id);
+      setNotice(
+        result.applied > 0
+          ? `Applied fixes to ${result.applied} Drupal page(s).`
+          : result.message ?? 'No fixable Drupal pages found.',
       );
       await refreshTarget(target.id);
     });
@@ -1063,6 +1093,8 @@ export default function App() {
             onPullRequest={handlePullRequest}
             onApplyWordPress={handleApplyWordPress}
             onApplyShopify={handleApplyShopify}
+            onApplyGhost={handleApplyGhost}
+            onApplyDrupal={handleApplyDrupal}
             onDeleteTarget={() => {
               if (target) handleDeleteTarget(target);
             }}
@@ -1548,6 +1580,8 @@ interface TargetViewProps {
   onPullRequest: () => void;
   onApplyWordPress: () => void;
   onApplyShopify: () => void;
+  onApplyGhost: () => void;
+  onApplyDrupal: () => void;
   onDeleteTarget: () => void;
 }
 
@@ -1606,6 +1640,22 @@ function TargetView(props: TargetViewProps) {
             disabled={props.loading}
           >
             Apply to Shopify
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={props.onApplyGhost}
+            disabled={props.loading}
+          >
+            Apply to Ghost
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={props.onApplyDrupal}
+            disabled={props.loading}
+          >
+            Apply to Drupal
           </button>
           <button
             type="button"

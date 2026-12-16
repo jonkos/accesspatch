@@ -232,6 +232,22 @@ export const api = {
       message?: string;
     }>(`/api/targets/${targetId}/shopify/apply`, { method: 'POST' }),
 
+  applyGhost: (targetId: string) =>
+    request<{
+      applied: number;
+      pages?: { pageId: string; slug: string; applied: string[] }[];
+      fixesRecorded?: number;
+      message?: string;
+    }>(`/api/targets/${targetId}/ghost/apply`, { method: 'POST' }),
+
+  applyDrupal: (targetId: string) =>
+    request<{
+      applied: number;
+      pages?: { pageId: string; slug: string; applied: string[] }[];
+      fixesRecorded?: number;
+      message?: string;
+    }>(`/api/targets/${targetId}/drupal/apply`, { method: 'POST' }),
+
   generateReport: (targetId: string, standard: string) =>
     request<ReportRecord>(`/api/targets/${targetId}/report`, {
       method: 'POST',
