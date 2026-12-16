@@ -61,6 +61,9 @@ AccessPatch does the fixing in your repository:
   `ACCESS_PATCH_TOKEN` remains an admin token for automation)
 - **Usage visibility**: `GET /api/projects/:id/usage` and the dashboard plan
   panel show targets and 24h scans against plan limits
+- **Email digests**: per-project daily or weekly summaries of new, fixed and
+  regressed issues sent to project members (opt-in; manual **Send digest now**
+  button and `POST /api/projects/:id/digest`)
 - **Project audit log**: project, member, target, scan, fix, report,
   integration and plan activity is recorded with actor and timestamp, shown
   in the dashboard **Recent activity** panel and served by
@@ -118,7 +121,8 @@ Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
 (used for Stripe checkout redirect URLs, password reset links and project
 invitation links), `ACCESS_PATCH_RENDER=1` (use
 Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
-scheduler), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
+scheduler and digest delivery), `ACCESS_PATCH_DIGEST_INTERVAL_MS` (digest
+scheduler interval), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
 pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
 `GITHUB_APP_INSTALLATION_ID` (GitHub App), `GITHUB_WEBHOOK_SECRET` (verifies
 `POST /api/github/webhook`), `WORDPRESS_BASE_URL` + `WORDPRESS_USERNAME` +
@@ -217,6 +221,8 @@ docs/GITHUB_APP.md GitHub App setup
   guarded audit endpoint, dashboard Recent activity panel (done)
 - **v1.9** — project invitations by email: single-use expiring invite links,
   invite/revoke/accept API and dashboard flow, mail delivery (done)
+- **v1.10** — email digests: per-project daily/weekly summaries of new, fixed
+  and regressed issues, opt-in settings, manual send and worker scheduling (done)
 
 ## License
 

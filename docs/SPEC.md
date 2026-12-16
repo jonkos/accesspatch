@@ -175,6 +175,8 @@ Later add-ons: human audit / VPAT pack.
   guarded paginated audit endpoint, dashboard Recent activity panel (done)
 - **v1.9** — project invitations by email: hashed single-use expiring invite
   links, invite/revoke/accept API, dashboard invite and accept flow (done)
+- **v1.10** — email digests: opt-in daily/weekly project summaries of new,
+  fixed and regressed issues, manual send, worker scheduling (done)
 
 ## 11. Non-goals
 

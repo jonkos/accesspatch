@@ -109,3 +109,12 @@ hosted SaaS-ready).
 2. [x] API: invite endpoints, accept flow, audit events, invite email + tests
 3. [x] Dashboard: invite form, invite status table, accept-link flow + e2e test
 4. [x] Docs/site update, final build/tests/CI
+
+## v1.10 — email digests
+
+1. [x] Store: project digest settings columns, migration + tests
+2. [x] API: digest summary/email builder, due scheduler, manual send endpoint,
+       opt-in PATCH setting, audit event + tests
+3. [x] Worker/API scheduler wiring, Docker Compose mail env for worker
+4. [x] Dashboard: digest frequency form, send-now button, last-sent display + e2e
+5. [x] Docs/site update, final build/tests/CI

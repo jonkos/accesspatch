@@ -88,9 +88,21 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 | GET | `/api/projects` | — | list projects |
 | POST | `/api/projects` | `{ "name": "Acme" }` | 201 |
 | GET | `/api/projects/:id` | — | includes `plan`, branding |
-| PATCH | `/api/projects/:id` | `{ "name"?, "brandName"?, "brandColor"? }` | |
+| PATCH | `/api/projects/:id` | `{ "name"?, "brandName"?, "brandColor"?, "digestFrequency"? }` | `digestFrequency`: `off` (default), `daily`, `weekly` |
 | DELETE | `/api/projects/:id` | — | 204, cascades |
+| POST | `/api/projects/:id/digest` | — | owner or admin token; sends a manual digest to project members now |
 | GET | `/api/projects/:id/audit?limit=50&offset=0` | — | newest first; limit 1–100 (default 50); any project member |
+
+### Email digests
+
+Daily and weekly digests summarize new, fixed and regressed issues since the
+project's `digestLastSentAt` (or the previous day/week when never sent) and
+include open issue counts per target. Digests are opt-in (`digestFrequency` is
+`off` by default), are sent to all project members, and scheduled runs skip a
+project when there has been no issue activity in the window. The worker sends
+due digests; `POST /api/projects/:id/digest` sends one immediately (even when
+the frequency is `off`). The same mail provider env vars used for password
+reset and invitations are used for digests.
 
 ### Audit log
 
@@ -99,8 +111,8 @@ Every project-scoped mutation is stored with `actorType` (`user`, `admin` or
 optional `metadata` and `createdAt`. Actions include `project.created`,
 `project.updated`, `member.added/updated/removed`, `invite.created/revoked/accepted`,
 `target.created/updated/deleted`, `scan.completed/failed`, `fix.created/updated`,
-`report.created`, `pull_request.opened`, `wordpress.applied`, `shopify.applied`
-and `plan.changed`. Rows are returned newest first, support `limit`/`offset` paging
+`report.created`, `pull_request.opened`, `wordpress.applied`, `shopify.applied`,
+`plan.changed` and `digest.sent`. Rows are returned newest first, support `limit`/`offset` paging
 and are removed when the project is deleted. Most recent events are also shown
 in the dashboard **Recent activity** panel.
 

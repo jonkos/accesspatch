@@ -38,7 +38,10 @@ accesspatch.example.com {
 Core: `ACCESS_PATCH_TOKEN` (admin token, required for `/api/*` except health,
 auth and webhooks), `ACCESS_PATCH_REGISTRATION=0` (disable user signups),
 `PUBLIC_URL`, `WEB_PORT`, `ACCESS_PATCH_RENDER=1` (Playwright + axe-core scans;
-Chromium is included in the API image), `ACCESS_PATCH_SCHEDULER_INTERVAL_MS`.
+Chromium is included in the API image), `ACCESS_PATCH_SCHEDULER_INTERVAL_MS`
+and `ACCESS_PATCH_DIGEST_INTERVAL_MS` (scheduler/digest tick intervals). The
+worker container sends scheduled scans and digests, so it receives the mail env
+vars and `PUBLIC_URL` in Docker Compose as well.
 
 Users sign up in the dashboard or through `POST /api/auth/register` and receive
 a 30-day session token. Users only see projects they are members of; roles are
@@ -47,9 +50,10 @@ admin credential that bypasses project membership.
 
 ### Email and password reset
 
-Users can request a password reset from the dashboard, and project owners can
-invite teammates by email; the API emails single-use links (reset links expire
-after 30 minutes, invitation links after 7 days). Configure one delivery
+Users can request a password reset from the dashboard, project owners can
+invite teammates by email, and projects can opt into daily or weekly issue
+digests sent to all members; the API emails single-use links (reset links
+expire after 30 minutes, invitation links after 7 days). Configure one delivery
 provider:
 
 - **Resend (HTTP):** `RESEND_API_KEY` and `MAIL_FROM` (e.g.
