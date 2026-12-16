@@ -171,6 +171,8 @@ Later add-ons: human audit / VPAT pack.
 - **v1.7** — self-service password reset by email: single-use hashed tokens,
   Resend/SMTP delivery with a console fallback, dashboard forgot/reset flow
   (done)
+- **v1.8** — project audit log: recorded mutations with actor and metadata,
+  guarded paginated audit endpoint, dashboard Recent activity panel (done)
 
 ## 11. Non-goals
 

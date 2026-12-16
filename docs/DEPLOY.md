@@ -125,5 +125,7 @@ Migrations run automatically on API and worker startup and are recorded in
   custom apps with `write_content` only.
 - API and worker are stateless; you can run several workers for the same DB
   (each target is guarded against overlapping scans in a single process).
+- Project activity is stored in `audit_events` with actor, action, entity and
+  metadata; events are removed when their project is deleted.
 - Nothing is auto-merged: source fixes always land as reviewable pull requests
   or stored fix records.

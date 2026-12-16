@@ -94,3 +94,11 @@ hosted SaaS-ready).
 3. [x] Mail delivery: Resend and SMTP transports, console fallback, env wiring
 4. [x] Dashboard: forgot-password and reset-password flow + e2e test
 5. [x] Docs/site update, final build/tests/CI
+
+## v1.8 — project audit log
+
+1. [x] Store: audit_events table, create/list methods, project cascade + tests
+2. [x] API: record project/member/target/scan/fix/report/integration/plan
+       events, guarded audit endpoint with pagination + tests
+3. [x] Dashboard: Recent activity panel with actor/action/details + e2e test
+4. [x] Docs/site update, final build/tests/CI

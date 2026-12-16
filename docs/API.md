@@ -81,6 +81,19 @@ Errors are JSON: `{ "error": "message" }` with appropriate status codes
 | GET | `/api/projects/:id` | — | includes `plan`, branding |
 | PATCH | `/api/projects/:id` | `{ "name"?, "brandName"?, "brandColor"? }` | |
 | DELETE | `/api/projects/:id` | — | 204, cascades |
+| GET | `/api/projects/:id/audit?limit=50&offset=0` | — | newest first; limit 1–100 (default 50); any project member |
+
+### Audit log
+
+Every project-scoped mutation is stored with `actorType` (`user`, `admin` or
+`system`), `actorEmail` for user sessions, `action`, `entityType`, `entityId`,
+optional `metadata` and `createdAt`. Actions include `project.created`,
+`project.updated`, `member.added/updated/removed`, `target.created/updated/deleted`,
+`scan.completed/failed`, `fix.created/updated`, `report.created`,
+`pull_request.opened`, `wordpress.applied`, `shopify.applied` and
+`plan.changed`. Rows are returned newest first, support `limit`/`offset` paging
+and are removed when the project is deleted. Most recent events are also shown
+in the dashboard **Recent activity** panel.
 
 ## Targets
 

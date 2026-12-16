@@ -60,6 +60,10 @@ AccessPatch does the fixing in your repository:
   `ACCESS_PATCH_TOKEN` remains an admin token for automation)
 - **Usage visibility**: `GET /api/projects/:id/usage` and the dashboard plan
   panel show targets and 24h scans against plan limits
+- **Project audit log**: project, member, target, scan, fix, report,
+  integration and plan activity is recorded with actor and timestamp, shown
+  in the dashboard **Recent activity** panel and served by
+  `GET /api/projects/:id/audit`
 - **GitHub pull-request fixes**: token or GitHub App authentication, push
   webhooks, and an **Open pull request** button in the dashboard
 - **WordPress integration** (`packages/wordpress`) and **Shopify integration**
@@ -208,6 +212,8 @@ docs/GITHUB_APP.md GitHub App setup
   display, delete project/target actions (done)
 - **v1.7** — self-service password reset by email with single-use tokens,
   pluggable Resend/SMTP delivery, dashboard forgot/reset flow (done)
+- **v1.8** — project audit log: recorded mutations with actor and metadata,
+  guarded audit endpoint, dashboard Recent activity panel (done)
 
 ## License
 
