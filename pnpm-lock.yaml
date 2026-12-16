@@ -32,6 +32,9 @@ importers:
       '@accesspatch/store':
         specifier: workspace:*
         version: link:../../packages/store
+      '@accesspatch/wordpress':
+        specifier: workspace:*
+        version: link:../../packages/wordpress
       '@fastify/cors':
         specifier: ^11.4.3
         version: 11.4.3
@@ -196,6 +199,22 @@ importers:
       '@types/pg':
         specifier: ^8.11.10
         version: 8.23.1
+      typescript:
+        specifier: ^5.7.2
+        version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.8)
+
+  packages/wordpress:
+    dependencies:
+      '@accesspatch/core':
+        specifier: workspace:*
+        version: link:../core
+    devDependencies:
+      '@types/node':
+        specifier: ^22.10.0
+        version: 22.20.8
       typescript:
         specifier: ^5.7.2
         version: 5.9.3

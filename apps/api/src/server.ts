@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { createPool, createRepository, runMigrations } from '@accesspatch/store';
 import { createGitHubAppClient } from '@accesspatch/github';
+import { createWordPressClient } from '@accesspatch/wordpress';
 import { buildApp } from './app.js';
 import { Scheduler } from './scheduler.js';
 
@@ -28,6 +29,18 @@ async function main(): Promise<void> {
         })
       : undefined;
 
+  const wpBase = process.env.WORDPRESS_BASE_URL;
+  const wpUser = process.env.WORDPRESS_USERNAME;
+  const wpPassword = process.env.WORDPRESS_APPLICATION_PASSWORD;
+  const wordpressClient =
+    wpBase && wpUser && wpPassword
+      ? createWordPressClient({
+          baseUrl: wpBase,
+          username: wpUser,
+          applicationPassword: wpPassword,
+        })
+      : undefined;
+
   const app = await buildApp({
     repo,
     token: process.env.ACCESS_PATCH_TOKEN,
@@ -37,6 +50,7 @@ async function main(): Promise<void> {
     githubToken: process.env.GITHUB_TOKEN,
     githubClient,
     githubWebhookSecret: process.env.GITHUB_WEBHOOK_SECRET,
+    wordpressClient,
   });
 
   let schedulerTimer: NodeJS.Timeout | undefined;

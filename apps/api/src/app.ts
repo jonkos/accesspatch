@@ -13,6 +13,10 @@ import {
   verifyWebhookSignature,
   type GitHubClient,
 } from '@accesspatch/github';
+import {
+  applyFixesToWordPress,
+  type WordPressClient,
+} from '@accesspatch/wordpress';
 import { runScan } from './runner.js';
 
 export interface AppOptions {
@@ -24,6 +28,7 @@ export interface AppOptions {
   githubToken?: string;
   githubClient?: GitHubClient;
   githubWebhookSecret?: string;
+  wordpressClient?: WordPressClient;
 }
 
 const projectSchema = z.object({ name: z.string().min(1) });
@@ -48,7 +53,7 @@ const targetPatchSchema = targetSchema.partial();
 const reportSchema = z.object({ standard: z.string().min(1).optional() });
 
 const fixPatchSchema = z.object({
-  status: z.enum(['proposed', 'pr_opened', 'merged', 'rejected']).optional(),
+  status: z.enum(['proposed', 'pr_opened', 'merged', 'rejected', 'applied']).optional(),
   prUrl: z.string().url().nullable().optional(),
 });
 
@@ -420,6 +425,50 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
 
     return { ok: true };
   });
+
+  // WordPress
+  app.post<{ Params: { id: string } }>(
+    '/api/targets/:id/wordpress/apply',
+    async (request, reply) => {
+      const target = await repo.getTarget(request.params.id);
+      if (!target) return reply.code(404).send({ error: 'Target not found' });
+
+      const client = options.wordpressClient;
+      if (!client) {
+        return reply.code(400).send({
+          error:
+            'WordPress is not configured (set WORDPRESS_BASE_URL, WORDPRESS_USERNAME, WORDPRESS_APPLICATION_PASSWORD)',
+        });
+      }
+
+      try {
+        const result = await applyFixesToWordPress(client);
+        if (result.changes.length === 0) {
+          return { applied: 0, pages: [], message: 'No fixable WordPress pages found.' };
+        }
+
+        const issues = await repo.listIssues(target.id, 'open');
+        const existing = await repo.listFixes(target.id);
+        const alreadyRecorded = new Set(existing.map((fix) => fix.issueId));
+        let fixesRecorded = 0;
+        for (const issue of issues) {
+          if (!issue.fixable || alreadyRecorded.has(issue.id)) continue;
+          await repo.createFix({
+            issueId: issue.id,
+            ruleId: issue.ruleId,
+            status: 'applied',
+          });
+          fixesRecorded += 1;
+        }
+
+        return { applied: result.changes.length, pages: result.changes, fixesRecorded };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send({ error: err instanceof Error ? err.message : 'WordPress request failed' });
+      }
+    },
+  );
 
   // Dashboard (built static site), when present.
   if (options.webDir && existsSync(options.webDir)) {

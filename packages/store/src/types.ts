@@ -3,7 +3,7 @@ import type { Issue, Severity } from '@accesspatch/core';
 export type TargetSchedule = 'manual' | 'daily' | 'weekly';
 export type ScanStatus = 'queued' | 'running' | 'done' | 'failed';
 export type IssueStatus = 'open' | 'fixed' | 'regressed';
-export type FixStatus = 'proposed' | 'pr_opened' | 'merged' | 'rejected';
+export type FixStatus = 'proposed' | 'pr_opened' | 'merged' | 'rejected' | 'applied';
 
 export interface Project {
   id: string;

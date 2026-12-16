@@ -92,11 +92,15 @@ Environment: `PORT` (3000), `HOST`, `DATABASE_URL`, `ACCESS_PATCH_TOKEN`
 (required for `/api/*` except health when set), `ACCESS_PATCH_RENDER=1` (use
 Playwright instead of static fetch), `ACCESS_PATCH_SCHEDULER=0` (disable the
 scheduler), `WEB_DIR` (built dashboard), `GITHUB_TOKEN` (token used to open fix
-pull requests), `GITHUB_WEBHOOK_SECRET` (verifies `POST /api/github/webhook`).
+pull requests) or `GITHUB_APP_ID` + `GITHUB_APP_PRIVATE_KEY` +
+`GITHUB_APP_INSTALLATION_ID` (GitHub App), `GITHUB_WEBHOOK_SECRET` (verifies
+`POST /api/github/webhook`), and `WORDPRESS_BASE_URL` + `WORDPRESS_USERNAME` +
+`WORDPRESS_APPLICATION_PASSWORD` (WordPress REST integration).
 
 `POST /api/targets/:id/pull-request` opens a pull request with the available
 source fixes for a target that has `repoOwner` and `repoName` set. GitHub push
-webhooks re-scan matching targets.
+webhooks re-scan matching targets. `POST /api/targets/:id/wordpress/apply`
+applies the fixers to WordPress pages through the REST API.
 
 ## Self-host with Docker Compose
 
@@ -125,6 +129,7 @@ packages/scanner  Playwright + axe-core URL scanner
 packages/store    persistence: in-memory + Postgres repositories, migrations
 packages/report   WCAG/EAA/ADA HTML compliance report generator
 packages/github   GitHub REST client, PR-based fixes, webhook verification
+packages/wordpress WordPress REST client and page fixer
 apps/api          Fastify API, scan runner, scheduler
 apps/web          React + Vite dashboard (served by the API)
 apps/cli          `accesspatch` command line tool
