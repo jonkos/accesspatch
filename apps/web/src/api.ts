@@ -50,6 +50,10 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ plan }),
     }),
+  billingPortal: (projectId: string) =>
+    request<{ url: string }>(`/api/projects/${projectId}/billing-portal`, {
+      method: 'POST',
+    }),
   deleteProject: (id: string) => request<void>(`/api/projects/${id}`, { method: 'DELETE' }),
 
   listTargets: (projectId: string) =>
@@ -104,6 +108,14 @@ export const api = {
       fixesRecorded?: number;
       message?: string;
     }>(`/api/targets/${targetId}/wordpress/apply`, { method: 'POST' }),
+
+  applyShopify: (targetId: string) =>
+    request<{
+      applied: number;
+      pages?: { pageId: number; handle: string; applied: string[] }[];
+      fixesRecorded?: number;
+      message?: string;
+    }>(`/api/targets/${targetId}/shopify/apply`, { method: 'POST' }),
 
   generateReport: (targetId: string, standard: string) =>
     request<ReportRecord>(`/api/targets/${targetId}/report`, {

@@ -128,6 +128,7 @@ export interface Repository {
   createScan(targetId: string): Promise<Scan>;
   getScan(id: string): Promise<Scan | null>;
   listScans(targetId?: string, limit?: number): Promise<Scan[]>;
+  countScansForProjectSince(projectId: string, since: string): Promise<number>;
   updateScan(
     id: string,
     patch: Partial<Pick<Scan, 'status' | 'issueCount' | 'error' | 'finishedAt'>>,

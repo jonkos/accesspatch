@@ -1,4 +1,5 @@
 import type { Repository, Target } from '@accesspatch/store';
+import { scheduleAllowed } from '@accesspatch/billing';
 import { runScan } from './runner.js';
 
 const INTERVALS_MS: Record<string, number> = {
@@ -37,6 +38,10 @@ export class Scheduler {
 
     for (const target of targets) {
       if (this.running.has(target.id)) continue;
+
+      const project = await repo.getProject(target.projectId);
+      const plan = project?.plan ?? 'free';
+      if (!scheduleAllowed(plan, target.schedule)) continue;
 
       const [latest] = await repo.listScans(target.id, 1);
       if (!isDue(target, latest?.startedAt ?? null, now)) continue;

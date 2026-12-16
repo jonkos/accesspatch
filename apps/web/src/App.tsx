@@ -72,6 +72,17 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const checkout = params.get('checkout');
+    if (checkout === 'success') {
+      setNotice('Checkout complete. Your plan updates as soon as Stripe confirms the payment.');
+    } else if (checkout === 'cancel') {
+      setNotice('Checkout canceled.');
+    }
+    if (checkout) window.history.replaceState({}, '', window.location.pathname);
+  }, []);
+
   async function refreshTarget(targetId: string, filter: IssueFilter = issueFilter): Promise<void> {
     const [issueList, scanList, fixList, reportList] = await Promise.all([
       api.listIssues(targetId, filter === 'all' ? undefined : filter),
@@ -164,6 +175,27 @@ export default function App() {
           : result.message ?? 'No fixable WordPress pages found.',
       );
       await refreshTarget(target.id);
+    });
+  }
+
+  function handleApplyShopify(): void {
+    if (!target) return;
+    void guard(async () => {
+      const result = await api.applyShopify(target.id);
+      setNotice(
+        result.applied > 0
+          ? `Applied fixes to ${result.applied} Shopify page(s).`
+          : result.message ?? 'No fixable Shopify pages found.',
+      );
+      await refreshTarget(target.id);
+    });
+  }
+
+  function handleBillingPortal(): void {
+    if (!project) return;
+    void guard(async () => {
+      const { url } = await api.billingPortal(project.id);
+      window.location.assign(url);
     });
   }
 
@@ -386,6 +418,7 @@ export default function App() {
             onShareReport={handleShareReport}
             onPullRequest={handlePullRequest}
             onApplyWordPress={handleApplyWordPress}
+            onApplyShopify={handleApplyShopify}
           />
         ) : project ? (
           <>
@@ -532,6 +565,15 @@ export default function App() {
                 {project.plan === 'agency' && (
                   <span className="muted">You are on the top plan.</span>
                 )}
+                {project.stripeCustomerId && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={handleBillingPortal}
+                  >
+                    Manage billing
+                  </button>
+                )}
               </div>
             </section>
 
@@ -657,6 +699,7 @@ interface TargetViewProps {
   onShareReport: (report: ReportRecord) => void;
   onPullRequest: () => void;
   onApplyWordPress: () => void;
+  onApplyShopify: () => void;
 }
 
 function TargetView(props: TargetViewProps) {
@@ -706,6 +749,14 @@ function TargetView(props: TargetViewProps) {
             disabled={props.loading}
           >
             Apply to WordPress
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            onClick={props.onApplyShopify}
+            disabled={props.loading}
+          >
+            Apply to Shopify
           </button>
         </div>
       </div>

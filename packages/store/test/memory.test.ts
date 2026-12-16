@@ -68,6 +68,21 @@ describe('InMemoryRepository', () => {
     ]);
   });
 
+  it('counts scans for a project since a timestamp', async () => {
+    const repo = new InMemoryRepository();
+    const project = await repo.createProject('Counts');
+    const target = await repo.createTarget({
+      projectId: project.id,
+      name: 'T',
+      url: 'https://example.com',
+    });
+    await repo.createScan(target.id);
+    await repo.createScan(target.id);
+
+    expect(await repo.countScansForProjectSince(project.id, '2000-01-01T00:00:00.000Z')).toBe(2);
+    expect(await repo.countScansForProjectSince(project.id, '2999-01-01T00:00:00.000Z')).toBe(0);
+  });
+
   it('stores fixes and reports and cascades deletes', async () => {
     const repo = new InMemoryRepository();
     const project = await repo.createProject('Acme');

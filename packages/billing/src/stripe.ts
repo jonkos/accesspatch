@@ -14,6 +14,11 @@ export interface CheckoutSessionInput {
   cancelUrl: string;
 }
 
+export interface BillingPortalInput {
+  customerId: string;
+  returnUrl: string;
+}
+
 export interface StripeEventObject {
   metadata?: Record<string, string | undefined>;
   customer?: string | null;
@@ -29,6 +34,7 @@ export interface StripeEvent {
 
 export interface BillingClient {
   createCheckoutSession(input: CheckoutSessionInput): Promise<{ url: string }>;
+  createBillingPortalSession(input: BillingPortalInput): Promise<{ url: string }>;
   verifyWebhook(payload: string | Buffer, signature: string): StripeEvent;
 }
 
@@ -53,6 +59,15 @@ export function createStripeBillingClient(config: StripeBillingConfig): BillingC
       });
 
       if (!session.url) throw new Error('Stripe did not return a checkout URL');
+      return { url: session.url };
+    },
+
+    async createBillingPortalSession(input) {
+      const session = await stripe.billingPortal.sessions.create({
+        customer: input.customerId,
+        return_url: input.returnUrl,
+      });
+      if (!session.url) throw new Error('Stripe did not return a billing portal URL');
       return { url: session.url };
     },
 

@@ -72,6 +72,7 @@ const langIssue: Issue = {
       issues: [imageIssue, langIssue],
     });
     expect(third.regressed).toBe(1);
+    expect(await repo.countScansForProjectSince(project.id, '2000-01-01T00:00:00.000Z')).toBe(3);
 
     const fix = await repo.createFix({ issueId: fixed[0].id, ruleId: 'html-has-lang' });
     const opened = await repo.updateFix(fix.id, {

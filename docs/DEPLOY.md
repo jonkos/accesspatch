@@ -66,16 +66,19 @@ Stripe/GitHub payloads are never trusted without a valid signature.
 
 ## Plans
 
-| Plan | Targets per project |
-|---|---|
-| `free` | 1 |
-| `pro` | 10 |
-| `agency` | 100 |
+| Plan | Targets per project | Scans per 24h | Scheduled scans |
+|---|---|---|---|
+| `free` | 1 | 5 | manual only |
+| `pro` | 10 | 100 | manual, weekly, daily |
+| `agency` | 100 | 1000 | manual, weekly, daily |
 
 Projects start on `free`. `POST /api/projects/:id/checkout` creates a Stripe
 Checkout session; the webhook moves the project to the purchased plan and a
-deleted/unpaid subscription returns it to `free`. Limits are enforced when
-adding a target (HTTP 403).
+deleted/unpaid subscription returns it to `free`. `POST
+/api/projects/:id/billing-portal` opens the Stripe Billing Portal for the
+project's customer. Limits are enforced when adding a target, changing a
+target schedule (HTTP 403) and scanning (HTTP 429 daily quota). The scheduler
+skips schedules that the project's current plan does not allow.
 
 ## Backups and upgrades
 

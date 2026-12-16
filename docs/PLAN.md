@@ -43,3 +43,11 @@ hosted SaaS-ready).
 5. [x] Production hardening: compose healthchecks, deploy docs, docker build
        in CI
 6. [x] Docs/site update, final build/tests/CI
+
+## v1.2 — usage limits and billing polish
+
+1. [x] Plan usage limits: schedule permissions + daily scan quota
+2. [x] Stripe Billing Portal endpoint + dashboard Manage billing button
+3. [x] Dashboard: Shopify apply button + checkout result notice
+4. [x] CI: Postgres tests with a Postgres service
+5. [x] Docs/site update, final build/tests/CI

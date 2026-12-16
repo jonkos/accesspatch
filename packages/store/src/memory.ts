@@ -186,6 +186,22 @@ export class InMemoryRepository implements Repository {
       .slice(0, limit);
   }
 
+  async countScansForProjectSince(projectId: string, since: string): Promise<number> {
+    const sinceTime = new Date(since).getTime();
+    const targetIds = new Set(
+      [...this.targets.values()]
+        .filter((target) => target.projectId === projectId)
+        .map((target) => target.id),
+    );
+    let count = 0;
+    for (const scan of this.scans.values()) {
+      if (targetIds.has(scan.targetId) && new Date(scan.startedAt).getTime() >= sinceTime) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
   async updateScan(
     id: string,
     patch: Partial<Pick<Scan, 'status' | 'issueCount' | 'error' | 'finishedAt'>>,

@@ -23,6 +23,8 @@ import {
 } from '@accesspatch/shopify';
 import {
   isPaidPlan,
+  scanLimit,
+  scheduleAllowed,
   targetLimit,
   type BillingClient,
 } from '@accesspatch/billing';
@@ -190,6 +192,13 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         });
       }
 
+      const schedule = parsed.data.schedule ?? 'manual';
+      if (!scheduleAllowed(project.plan, schedule)) {
+        return reply.code(403).send({
+          error: `The ${project.plan} plan does not allow a ${schedule} schedule. Upgrade to enable scheduled scans.`,
+        });
+      }
+
       const target = await repo.createTarget({
         projectId: project.id,
         name: parsed.data.name,
@@ -197,7 +206,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
         repoOwner: parsed.data.repoOwner,
         repoName: parsed.data.repoName,
         branch: parsed.data.branch,
-        schedule: parsed.data.schedule,
+        schedule,
       });
       return reply.code(201).send(target);
     },
@@ -215,8 +224,20 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
     async (request, reply) => {
       const parsed = targetPatchSchema.safeParse(request.body);
       if (!parsed.success) return badRequest(reply, parsed.error.flatten());
+      const existing = await repo.getTarget(request.params.id);
+      if (!existing) return reply.code(404).send({ error: 'Target not found' });
+
+      if (parsed.data.schedule) {
+        const project = await repo.getProject(existing.projectId);
+        const plan = project?.plan ?? 'free';
+        if (!scheduleAllowed(plan, parsed.data.schedule)) {
+          return reply.code(403).send({
+            error: `The ${plan} plan does not allow a ${parsed.data.schedule} schedule. Upgrade to enable scheduled scans.`,
+          });
+        }
+      }
+
       const target = await repo.updateTarget(request.params.id, parsed.data);
-      if (!target) return reply.code(404).send({ error: 'Target not found' });
       return target;
     },
   );
@@ -230,6 +251,19 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   app.post<{ Params: { id: string } }>('/api/targets/:id/scan', async (request, reply) => {
     const target = await repo.getTarget(request.params.id);
     if (!target) return reply.code(404).send({ error: 'Target not found' });
+
+    const project = await repo.getProject(target.projectId);
+    const plan = project?.plan ?? 'free';
+    const limit = scanLimit(plan);
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+    const used = await repo.countScansForProjectSince(target.projectId, since);
+    if (used >= limit) {
+      return reply.code(429).send({
+        error: `Daily scan limit reached for the ${plan} plan (${limit} scans per 24h). Upgrade for more.`,
+        plan,
+        limit,
+      });
+    }
 
     try {
       const result = await runScan({
@@ -553,6 +587,39 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
           plan: parsed.data.plan,
           successUrl: `${baseUrl}/?checkout=success`,
           cancelUrl: `${baseUrl}/?checkout=cancel`,
+        });
+        return { url: session.url };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send({ error: err instanceof Error ? err.message : 'Stripe request failed' });
+      }
+    },
+  );
+
+  app.post<{ Params: { id: string } }>(
+    '/api/projects/:id/billing-portal',
+    async (request, reply) => {
+      const project = await repo.getProject(request.params.id);
+      if (!project) return reply.code(404).send({ error: 'Project not found' });
+      if (!project.stripeCustomerId) {
+        return reply
+          .code(400)
+          .send({ error: 'Project has no Stripe customer yet. Subscribe first.' });
+      }
+
+      const client = options.billingClient;
+      if (!client) {
+        return reply.code(400).send({
+          error: 'Billing is not configured (set STRIPE_SECRET_KEY and price ids)',
+        });
+      }
+
+      const baseUrl = (options.publicUrl ?? 'http://localhost:8080').replace(/\/$/, '');
+      try {
+        const session = await client.createBillingPortalSession({
+          customerId: project.stripeCustomerId,
+          returnUrl: `${baseUrl}/?billing=portal`,
         });
         return { url: session.url };
       } catch (err) {

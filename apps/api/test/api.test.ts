@@ -169,6 +169,7 @@ describe('API', () => {
 
   it('scans due targets via the scheduler and skips manual or recent ones', async () => {
     const project = await repo.createProject('Sched');
+    await repo.updateProject(project.id, { plan: 'pro' });
     const due = await repo.createTarget({
       projectId: project.id,
       name: 'Daily',
@@ -190,5 +191,15 @@ describe('API', () => {
 
     const second = await scheduler.tick();
     expect(second).toEqual([]);
+
+    const free = await repo.createProject('FreeSched');
+    const freeDaily = await repo.createTarget({
+      projectId: free.id,
+      name: 'Free daily',
+      url: baseUrl,
+      schedule: 'daily',
+    });
+    const freeTick = await scheduler.tick();
+    expect(freeTick).not.toContain(freeDaily.id);
   });
 });

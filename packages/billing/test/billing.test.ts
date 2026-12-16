@@ -4,6 +4,8 @@ import {
   PLAN_LIMITS,
   createStripeBillingClient,
   isPaidPlan,
+  scanLimit,
+  scheduleAllowed,
   targetLimit,
 } from '../src/index.js';
 
@@ -16,6 +18,18 @@ describe('plans', () => {
     expect(isPaidPlan('pro')).toBe(true);
     expect(isPaidPlan('free')).toBe(false);
     expect(PLAN_LIMITS.agency.targets).toBe(100);
+  });
+
+  it('exposes scan quotas and schedule permissions', () => {
+    expect(scanLimit('free')).toBe(5);
+    expect(scanLimit('pro')).toBe(100);
+    expect(scanLimit('agency')).toBe(1000);
+    expect(scanLimit('unknown')).toBe(5);
+    expect(scheduleAllowed('free', 'manual')).toBe(true);
+    expect(scheduleAllowed('free', 'daily')).toBe(false);
+    expect(scheduleAllowed('pro', 'daily')).toBe(true);
+    expect(scheduleAllowed('pro', 'weekly')).toBe(true);
+    expect(scheduleAllowed('agency', 'daily')).toBe(true);
   });
 });
 
@@ -50,6 +64,11 @@ describe('Stripe billing client', () => {
     });
 
     expect(() => client.verifyWebhook('{}', 't=1,v1=bad')).toThrow();
+  });
+
+  it('exposes billing portal creation', () => {
+    const client = createStripeBillingClient({ secretKey: 'sk_test_123', prices: {} });
+    expect(typeof client.createBillingPortalSession).toBe('function');
   });
 
   it('throws when a plan has no configured price', async () => {

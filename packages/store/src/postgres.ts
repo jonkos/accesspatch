@@ -247,6 +247,16 @@ export class PostgresRepository implements Repository {
     return res.rows.map(mapScan);
   }
 
+  async countScansForProjectSince(projectId: string, since: string): Promise<number> {
+    const res = await this.pool.query(
+      `select count(*)::int as count from scans s
+       join targets t on t.id = s.target_id
+       where t.project_id = $1 and s.started_at >= $2`,
+      [projectId, since],
+    );
+    return res.rows[0]?.count ?? 0;
+  }
+
   async updateScan(
     id: string,
     patch: Partial<Pick<Scan, 'status' | 'issueCount' | 'error' | 'finishedAt'>>,

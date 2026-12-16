@@ -55,7 +55,8 @@ AccessPatch does the fixing in your repository:
 - **WordPress integration** (`packages/wordpress`) and **Shopify integration**
   (`packages/shopify`): apply fixers to pages through the CMS REST APIs
 - **Plans and Stripe billing** (`packages/billing`): `free` / `pro` / `agency`
-  target limits, Checkout sessions and webhook-driven plan changes
+  target limits, schedule permissions and daily scan quotas, Checkout and
+  Billing Portal sessions, webhook-driven plan changes
 - Unit tests
 
 ## Quick start
@@ -114,8 +115,17 @@ source fixes for a target that has `repoOwner` and `repoName` set. GitHub push
 webhooks re-scan matching targets. `POST /api/targets/:id/wordpress/apply` and
 `POST /api/targets/:id/shopify/apply` apply fixers through the CMS REST APIs.
 `POST /api/projects/:id/checkout` starts a Stripe Checkout session;
+`POST /api/projects/:id/billing-portal` opens the Stripe Billing Portal;
 `POST /api/stripe/webhook` verifies the signature and updates the project plan.
-See [docs/DEPLOY.md](docs/DEPLOY.md) for production deployment.
+Plan limits are enforced on target creation, target schedule updates and scans
+(daily quotas). See [docs/DEPLOY.md](docs/DEPLOY.md) for production deployment.
+
+To run the Postgres-backed tests locally, point `TEST_DATABASE_URL` at a test
+database:
+
+```bash
+TEST_DATABASE_URL=postgresql://127.0.0.1/accesspatch_test pnpm test
+```
 
 ## Self-host with Docker Compose
 

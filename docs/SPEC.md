@@ -157,6 +157,8 @@ Later add-ons: human audit / VPAT pack.
   integration (done)
 - **v1.1** — Shopify integration, plans/limits, Stripe billing, production
   deployment hardening (done)
+- **v1.2** — plan usage limits (schedules, daily scan quota), Billing Portal,
+  dashboard polish, Postgres tests in CI (done)
 
 ## 11. Non-goals
 

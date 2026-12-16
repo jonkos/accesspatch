@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { InMemoryRepository } from '@accesspatch/store';
 import type {
   BillingClient,
+  BillingPortalInput,
   CheckoutSessionInput,
   StripeEvent,
   StripeEventObject,
@@ -11,11 +12,17 @@ import { buildApp } from '../src/app.js';
 
 class FakeBilling implements BillingClient {
   lastCheckout: CheckoutSessionInput | null = null;
+  lastPortal: BillingPortalInput | null = null;
   event: StripeEvent | null = null;
 
   async createCheckoutSession(input: CheckoutSessionInput) {
     this.lastCheckout = input;
     return { url: 'https://checkout.stripe.test/session' };
+  }
+
+  async createBillingPortalSession(input: BillingPortalInput) {
+    this.lastPortal = input;
+    return { url: 'https://billing.stripe.test/portal' };
   }
 
   verifyWebhook(): StripeEvent {
@@ -106,6 +113,15 @@ describe('Plans and billing', () => {
     expect(upgraded.plan).toBe('pro');
     expect(upgraded.stripeSubscriptionId).toBe('sub_1');
 
+    const portal = await app.inject({
+      method: 'POST',
+      url: `/api/projects/${project.id}/billing-portal`,
+      headers: auth,
+    });
+    expect(portal.statusCode).toBe(200);
+    expect(portal.json().url).toContain('billing.stripe.test');
+    expect(billing.lastPortal?.customerId).toBe('cus_1');
+
     const third = await app.inject({
       method: 'POST',
       url: `/api/projects/${project.id}/targets`,
@@ -113,6 +129,68 @@ describe('Plans and billing', () => {
       payload: { name: 'Two', url: 'https://example.org' },
     });
     expect(third.statusCode).toBe(201);
+  });
+
+  it('returns 400 for a billing portal without a Stripe customer', async () => {
+    const project = await repo.createProject('NoCustomer');
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/projects/${project.id}/billing-portal`,
+      headers: auth,
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('restricts schedules and enforces the daily scan quota by plan', async () => {
+    const projectRes = await app.inject({
+      method: 'POST',
+      url: '/api/projects',
+      headers: auth,
+      payload: { name: 'Limits' },
+    });
+    const project = projectRes.json();
+
+    const daily = await app.inject({
+      method: 'POST',
+      url: `/api/projects/${project.id}/targets`,
+      headers: auth,
+      payload: { name: 'Daily', url: 'https://example.com', schedule: 'daily' },
+    });
+    expect(daily.statusCode).toBe(403);
+
+    const manualRes = await app.inject({
+      method: 'POST',
+      url: `/api/projects/${project.id}/targets`,
+      headers: auth,
+      payload: { name: 'Manual', url: 'https://example.com' },
+    });
+    expect(manualRes.statusCode).toBe(201);
+    const target = manualRes.json();
+
+    const patch = await app.inject({
+      method: 'PATCH',
+      url: `/api/targets/${target.id}`,
+      headers: auth,
+      payload: { schedule: 'daily' },
+    });
+    expect(patch.statusCode).toBe(403);
+
+    for (let i = 0; i < 5; i += 1) await repo.createScan(target.id);
+    const scan = await app.inject({
+      method: 'POST',
+      url: `/api/targets/${target.id}/scan`,
+      headers: auth,
+    });
+    expect(scan.statusCode).toBe(429);
+
+    await repo.updateProject(project.id, { plan: 'pro' });
+    const dailyAfterUpgrade = await app.inject({
+      method: 'POST',
+      url: `/api/projects/${project.id}/targets`,
+      headers: auth,
+      payload: { name: 'Daily', url: 'https://example.com', schedule: 'daily' },
+    });
+    expect(dailyAfterUpgrade.statusCode).toBe(201);
   });
 
   it('downgrades to free when the subscription is deleted', async () => {
