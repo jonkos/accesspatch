@@ -644,6 +644,8 @@ button:focus-visible,
 }
 
 .plan {
+  display: flex;
+  flex-direction: column;
   padding: 18px 18px 20px;
   border: 1px solid var(--line);
   border-top: 2px solid var(--ink);
@@ -685,6 +687,7 @@ button:focus-visible,
 
 .plan-list {
   list-style: none;
+  flex: 1;
   margin: 0;
   padding: 0;
   display: grid;
@@ -702,6 +705,11 @@ button:focus-visible,
   position: absolute;
   left: 0;
   color: var(--blue-deep);
+}
+
+.plan-cta {
+  align-self: flex-start;
+  margin-top: 18px;
 }
 
 .pricing-note {

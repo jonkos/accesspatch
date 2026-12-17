@@ -23,6 +23,12 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       token: 'secret',
       webDir,
       publicUrl: 'http://127.0.0.1',
+      billingClient: {
+        provider: 'creem',
+        createCheckoutSession: async () => ({ url: `${baseUrl}/?checkout=success` }),
+        createBillingPortalSession: async () => ({ url: `${baseUrl}/` }),
+        verifyWebhook: () => ({ type: 'noop', data: { object: {} } }),
+      },
       publicScan: { allowPrivateUrls: true },
       mailer: {
         send: async (message) => {
@@ -77,6 +83,29 @@ const hasWeb = existsSync(`${webDir}/index.html`);
       await page.getByRole('button', { name: 'Back to projects', exact: true }).click();
       await page.getByRole('heading', { name: 'Projects', exact: true }).waitFor();
       expect(new URL(page.url()).pathname).toBe('/');
+    } finally {
+      await browser.close();
+    }
+  }, 60000);
+
+  it('starts checkout from a pricing intent with a short project form', async () => {
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage();
+      await page.addInitScript(() => {
+        localStorage.setItem('accesspatch_token', 'secret');
+      });
+
+      await page.goto(`${baseUrl}/?plan=pro`, { waitUntil: 'load' });
+      await page.getByRole('heading', { name: 'Upgrade to Pro', exact: true }).waitFor();
+      await page.getByLabel('Project', { exact: true }).selectOption('__new__');
+      await page.getByLabel('Project name', { exact: true }).fill('Upgrade flow project');
+      await page
+        .getByRole('button', { name: /Continue to checkout/, exact: false })
+        .click();
+      await page.waitForURL(/checkout=success/, { timeout: 15000 });
+      await page.getByRole('button', { name: 'Upgrade flow project', exact: true }).waitFor();
+      await page.getByText(/Checkout complete/).waitFor();
     } finally {
       await browser.close();
     }

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, getToken, setToken, UnauthorizedError } from './api';
 import AdminPanel from './Admin';
 import PublicScanPage from './PublicScan';
+import UpgradePanel from './Upgrade';
 import type {
   AdminAnalytics,
   AdminUser,
@@ -19,6 +20,7 @@ import type {
 } from './types';
 
 type IssueFilter = 'all' | 'open' | 'fixed' | 'regressed';
+type PaidPlan = 'pro' | 'agency';
 
 const STANDARDS = ['WCAG 2.2 AA', 'EAA / EN 301 549', 'ADA (WCAG 2.2 AA)'];
 const TARGET_LIMITS: Record<string, number> = { free: 1, pro: 10, agency: 100 };
@@ -32,6 +34,11 @@ function formatDate(value: string | null | undefined): string {
 function isPublicScanRoute(): boolean {
   const path = window.location.pathname;
   return path === '/scan' || path.startsWith('/scan/');
+}
+
+function planIntentFromLocation(): PaidPlan | null {
+  const value = new URLSearchParams(window.location.search).get('plan');
+  return value === 'pro' || value === 'agency' ? value : null;
 }
 
 function inviteStatus(invite: ProjectInvite): 'pending' | 'accepted' | 'revoked' | 'expired' {
@@ -139,6 +146,7 @@ export default function App() {
   const [view, setView] = useState<'projects' | 'admin'>(() =>
     window.location.pathname === '/admin' ? 'admin' : 'projects',
   );
+  const [planIntent, setPlanIntent] = useState<PaidPlan | null>(planIntentFromLocation);
   const [adminDays, setAdminDays] = useState(30);
   const [adminAnalytics, setAdminAnalytics] = useState<AdminAnalytics | null>(null);
   const [adminUsers, setAdminUsers] = useState<AdminUser[]>([]);
@@ -674,6 +682,37 @@ export default function App() {
     void loadProjects();
   }
 
+  function clearPlanIntent(): void {
+    setPlanIntent(null);
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('plan')) return;
+    params.delete('plan');
+    const query = params.toString();
+    window.history.replaceState(
+      {},
+      '',
+      `${window.location.pathname}${query ? `?${query}` : ''}`,
+    );
+  }
+
+  function handleUpgradeProject(next: Project): void {
+    if (!planIntent) return;
+    void guard(async () => {
+      const result = await api.createCheckout(next.id, planIntent);
+      window.location.assign(result.url);
+    });
+  }
+
+  function handleCreateAndUpgrade(name: string): void {
+    if (!planIntent) return;
+    void guard(async () => {
+      const created = await api.createProject(name);
+      setProjects((prev) => [...prev, created]);
+      const result = await api.createCheckout(created.id, planIntent);
+      window.location.assign(result.url);
+    });
+  }
+
   function openAdmin(): void {
     setView('admin');
     setShowAccount(false);
@@ -795,6 +834,7 @@ export default function App() {
         setView('projects');
         setAdminAnalytics(null);
         setAdminUsers([]);
+        clearPlanIntent();
         if (window.location.pathname === '/admin') window.history.replaceState({}, '', '/');
         setShowAccount(false);
         setAccountEmail('');
@@ -812,6 +852,7 @@ export default function App() {
     setView('projects');
     setAdminAnalytics(null);
     setAdminUsers([]);
+    clearPlanIntent();
     if (window.location.pathname === '/admin') window.history.replaceState({}, '', '/');
     setProject(null);
     setTarget(null);
@@ -1177,6 +1218,15 @@ export default function App() {
               Self-host token instead: use the <strong>API token</strong> button above.
             </p>
           </section>
+        ) : planIntent ? (
+          <UpgradePanel
+            plan={planIntent}
+            projects={projects}
+            loading={loading}
+            onCancel={clearPlanIntent}
+            onUpgradeProject={handleUpgradeProject}
+            onCreateAndUpgrade={handleCreateAndUpgrade}
+          />
         ) : view === 'admin' ? (
           authKind === 'admin' || authKind === 'open' ? (
             <AdminPanel
